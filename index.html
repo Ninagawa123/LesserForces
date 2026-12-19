@@ -174,15 +174,29 @@ canvas#cv{display:block;touch-action:none;border:1px solid var(--line);backgroun
 .speed button[aria-pressed="true"]{border-color:var(--ink);color:var(--ink);font-weight:700}
 @media (max-width:820px){
   main{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}
-  .panel{border-left:0;border-top:1px solid var(--line);max-height:38vh;gap:10px;padding-top:10px}
+  .panel{border-left:0;border-top:1px solid var(--line);max-height:38vh;gap:10px;padding-top:10px;transition:max-height .5s ease}
   .panel>.pick{order:-1}
   .top{padding:6px 12px;gap:6px;flex-wrap:nowrap}.top h1{font-size:17px;white-space:nowrap}.stages{flex-wrap:nowrap;gap:3px;min-width:0}.chip{min-width:30px;padding:1px 4px}.ghost{white-space:nowrap;padding:4px 8px}
-}
-@media (max-width:380px){
-  .top .ver{display:none}   /* ごく狭い画面ではバージョン表記を省く（遊び方の末尾には出る） */
   .picker{grid-template-columns:repeat(8,64px);overflow-x:auto;padding-bottom:4px}
   .field{padding:8px 16px}
   .hud{font-size:11px;gap:6px} .hud .r1{gap:4px} .hud time{min-width:36px}
+  /* 戦闘が始まると陣形アイコンなどが下がり、操作の帯だけ残してマップを広げる */
+  .app.battle .panel{max-height:140px;overflow:hidden;padding-top:0}
+  .app.battle .panel>:not(.ctl){visibility:hidden}
+  .app.battle .ctl{border-top:0;padding-top:8px}
+  .app.battle .credit{display:none}
+  /* 攻守の切り替えは、マップのすぐ下に幅いっぱいの押しやすい帯で出す */
+  .cvbox{align-items:stretch}
+  .guard{height:46px;justify-content:center;gap:14px;border:1px solid var(--line);border-radius:8px;background:var(--panel);box-shadow:0 2px 0 var(--line);cursor:pointer}
+  .guard:active{transform:translateY(1px);box-shadow:0 1px 0 var(--line)}
+  .guard button{cursor:pointer}
+  /* 結果は画面全体に重ねて、スクロールなしで読めるようにする */
+  .result{position:fixed;inset:0;z-index:30;padding:10px}
+  .card{padding:14px 16px;gap:8px;max-height:100%}
+  .card h2{font-size:26px} .card canvas{height:90px} .tbl{padding:6px 0} .tbl b{font-size:16px}
+}
+@media (max-width:380px){
+  .top .ver{display:none}   /* ごく狭い画面ではバージョン表記を省く（遊び方の末尾には出る） */
 }
 </style>
 <aside class="panel" aria-label="軍議">
@@ -963,7 +977,7 @@ function drawMinis() {
 function fit() {
   const b = $('cvwrap').getBoundingClientRect(); dpr = Math.min(3, window.devicePixelRatio || 1);
   const wide = matchMedia('(min-width:821px)').matches;   // PCでは切り替えがマップの右に来るので、横幅からその分を引く
-  cell = Math.max(6, Math.floor(Math.min((b.width - (wide ? 120 : 0)) / FIELD.W, (b.height - (wide ? 0 : 36)) / FIELD.H) * 2) / 2);
+  cell = Math.max(6, Math.floor(Math.min((b.width - (wide ? 120 : 0)) / FIELD.W, (b.height - (wide ? 0 : 54)) / FIELD.H) * 2) / 2);
   cv.style.width = FIELD.W * cell + 'px'; cv.style.height = FIELD.H * cell + 'px';
   cv.width = FIELD.W * cell * dpr; cv.height = FIELD.H * cell * dpr;
 }
@@ -976,6 +990,8 @@ function rebuild() {
 }
 function setPhase(p) {
   phase = p; $('deployCtl').hidden = p !== 'deploy'; $('battleCtl').hidden = p === 'deploy';
+  document.querySelector('.app').classList.toggle('battle', p !== 'deploy');   // 狭い画面では、戦闘中は下の欄をたたんでマップを広げる
+  if (p !== 'deploy') document.querySelector('.panel').scrollTop = 0;
   $('result').classList.toggle('on', p === 'result');
   document.querySelectorAll('.fbtn').forEach(b => (b.disabled = p === 'battle'));
 }
@@ -1059,7 +1075,7 @@ function showResult() {
   if ($('finBtn')) $('finBtn').onclick = showThanks;   // 最終面クリア：Next でお礼の表示へ
 }
 function drawChart() {
-  const m = $('chart'), w = m.clientWidth, h = 110, g = m.getContext('2d'), S = sim.samples, T = Math.max(1, S[S.length - 1].t);
+  const m = $('chart'), w = m.clientWidth, h = m.clientHeight || 110, g = m.getContext('2d'), S = sim.samples, T = Math.max(1, S[S.length - 1].t);
   m.width = w * dpr; m.height = h * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0);
   const L = 30, R = 46, top = 8, B = 18, X = t => L + (t / T) * (w - L - R), Y = v => top + (1 - v) * (h - top - B);
   g.font = '11px ' + getComputedStyle(document.body).fontFamily; g.textBaseline = 'middle'; g.fillStyle = col.muted; g.strokeStyle = col.line; g.lineWidth = 1;
@@ -1220,13 +1236,10 @@ addEventListener('keydown', e => {   // Gキー：布陣中なら開始
   if ((e.key === 'g' || e.key === 'G') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !$('help').open && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && phase === 'deploy') { e.preventDefault(); start(); }
 });
 addEventListener('keydown', e => { if ((e.key === 'f' || e.key === 'F') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !$('help').open && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) { e.preventDefault(); setGuard(!st.guard, true); } });
-/* PC幅では枠全体が1つのボタン（どこを押しても切り替え）。狭い画面では、左右の文字でそれぞれの作戦を直接選べる */
+/* 枠全体が1つのボタン。PCではマップの右、狭い画面ではマップの下の帯 */
 const wideUI = () => matchMedia('(min-width:821px)').matches;
 $('guardLbl').addEventListener('click', e => {
-  const id = e.target.id;
-  if (wideUI() || id === 'modeSw') setGuard(!st.guard, true);
-  else if (id === 'modeAtk') setGuard(false, true);
-  else if (id === 'modeDef') setGuard(true, true);
+  setGuard(!st.guard, true);   // 枠（帯）のどこを押しても切り替え
 });
 $('soundBtn').onclick = () => { save.sound = !save.sound; persist(); $('soundBtn').setAttribute('aria-checked', save.sound); if (save.sound) se('shot'); };
 $('zoomBtn').onclick = () => setAuto(!save.zoom, true);
