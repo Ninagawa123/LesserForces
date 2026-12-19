@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>寡兵の陣</title>
-<meta name="claude:search" content="寡兵の陣は、鶴翼・魚鱗・鋒矢など歴史上の陣形を選んで自陣に配置し、自動戦闘の結果を見るライトな陣形ストラテジーゲームの試作版。敵の陣形を見て布陣し、「開始」を押すと青と赤の凸形の部隊アイコンがぶつかり合い、本陣が落ちた側が負ける。方眼の作戦図のような抽象的な画面で、ランチェスターの法則による予測と実際の被害を比べられる。オートバトル、陣形パズル、戦術シミュレーション。">
+<meta name="claude:search" content="寡兵の陣は、鶴翼・魚鱗・鋒矢など歴史上の陣形を選んで自陣に配置し、自動戦闘の結果を見るライトな陣形ストラテジーゲームの試作版。敵の陣形を見て布陣し、「開始」を押すと青と赤の凸形の部隊アイコンがぶつかり合い、本陣が落ちた側が負ける。方眼の作戦図のような抽象的な画面で、ランチェスターの法則による予想と実際の被害を比べられる。オートバトル、陣形パズル、戦術シミュレーション。">
 <meta name="description" content="歴史上の陣形を選んで布陣し、自動戦闘の行方を見守るライトな陣形ストラテジー。少ない兵力で勝つ当たり方を探す。">
 <meta property="og:title" content="寡兵の陣">
 <meta property="og:description" content="歴史上の陣形を選んで布陣し、自動戦闘の行方を見守るライトな陣形ストラテジー。">
@@ -35,7 +35,7 @@ button:focus-visible{outline:2px solid var(--ally);outline-offset:2px}
 <div class="app">
 
 <style>
-.app{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr)}
+.app{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr);grid-template-columns:minmax(0,1fr)}   /* 列幅を画面幅に固定（見出しの中身で横にはみ出さない） */
 .top{display:flex;align-items:center;gap:12px 20px;flex-wrap:wrap;padding:8px 16px;border-bottom:1px solid var(--line);background:var(--panel)}
 .top h1{font-family:var(--display);font-weight:800;font-size:20px;margin:0;letter-spacing:.12em}
 .top h1{line-height:1.15}
@@ -49,7 +49,7 @@ button:focus-visible{outline:2px solid var(--ally);outline-offset:2px}
 .ghost{border:1px solid var(--line);background:transparent;border-radius:3px;padding:4px 12px}
 </style>
 <header class="top">
-  <h1>寡兵の陣 <small class="ver">v0.0.1</small><span class="sub">Lesser Forces</span></h1>
+  <h1>寡兵の陣 <small class="ver" data-ver>v0.0.2</small><span class="sub">Lesser Forces</span></h1>
   <nav class="stages" id="stages" aria-label="ステージ"></nav>
   <button class="ghost" id="helpBtn" type="button">遊び方</button>
 </header>
@@ -176,7 +176,7 @@ canvas#cv{display:block;touch-action:none;border:1px solid var(--line);backgroun
   main{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}
   .panel{border-left:0;border-top:1px solid var(--line);max-height:38vh;gap:10px;padding-top:10px;transition:max-height .5s ease}
   .panel>.pick{order:-1}
-  .top{padding:6px 12px;gap:6px;flex-wrap:nowrap}.top h1{font-size:17px;white-space:nowrap}.stages{flex-wrap:nowrap;gap:3px;min-width:0}.chip{min-width:30px;padding:1px 4px}.ghost{white-space:nowrap;padding:4px 8px}
+  .top{padding:6px 12px;gap:6px;flex-wrap:nowrap}.top h1{font-size:17px;white-space:nowrap}.stages{flex-wrap:nowrap;gap:3px;min-width:0;overflow-x:auto;scrollbar-width:none}.chip{min-width:30px;padding:1px 4px;flex:none}.chip small{font-size:8px;letter-spacing:0}   /* 狭い画面では面の札を横スクロールにして、「遊び方」を画面内に残す */.ghost{white-space:nowrap;padding:4px 8px}
   .picker{grid-template-columns:repeat(8,64px);overflow-x:auto;padding-bottom:4px}
   .field{padding:8px 16px}
   .hud{font-size:11px;gap:6px} .hud .r1{gap:4px} .hud time{min-width:36px}
@@ -222,7 +222,7 @@ canvas#cv{display:block;touch-action:none;border:1px solid var(--line);backgroun
     <p class="tag">兵力は歩兵1・弓兵1.25・騎馬2.5で数えます。陣形によって兵種の内訳が変わります。</p>
   </div>
   <div class="law">
-    <h3>ランチェスター第二法則の予測</h3>
+    <h3>ランチェスター法則の予想</h3>
     <p id="law"></p>
   </div>
   <div class="ctl">
@@ -256,6 +256,7 @@ dialog h2{font-family:var(--display);margin:0 0 8px;font-size:22px}
 dialog h3{font-size:13px;margin:14px 0 2px}
 dialog p,dialog ul{margin:0;font-size:13px} dialog ul{padding-left:18px}
 dialog ul.laws li+li{margin-top:6px}
+dialog .uicon{width:26px;height:26px;vertical-align:-8px;margin-right:6px}   /* 兵種の見本：盤面と同じ青い部隊アイコン */
 </style>
 <dialog id="help">
   <h2>遊び方</h2>
@@ -265,9 +266,9 @@ dialog ul.laws li+li{margin-top:6px}
   <h3>ユニット</h3>
   <p>部隊は凸形で、突起のある側を前とします。下辺のバーが体力を示します。</p>
   <ul>
-    <li><b>歩兵</b>（四角い突起）：標準的な近接部隊。</li>
-    <li><b>騎馬</b>（三角の突起）：速い。走り込んだ最初の一撃は2倍。</li>
-    <li><b>弓兵</b>（細い突起）：離れた敵を撃つ。打たれ弱い。</li>
+    <li><canvas class="uicon" data-t="inf" aria-hidden="true"></canvas><b>歩兵</b>（四角い突起）：標準的な近接部隊。</li>
+    <li><canvas class="uicon" data-t="cav" aria-hidden="true"></canvas><b>騎馬</b>（三角の突起）：速い。走り込んだ最初の一撃は2倍。</li>
+    <li><canvas class="uicon" data-t="arc" aria-hidden="true"></canvas><b>弓兵</b>（細い突起）：離れた敵を撃つ。打たれ弱い。</li>
   </ul>
   <h3>戦いの法則</h3>
   <ul class="laws">
@@ -277,7 +278,7 @@ dialog ul.laws li+li{margin-top:6px}
     <li><b>士気</b>：<br>部隊には士気があり、側背を突かれる、周囲で数に劣る、隣が倒れる・逃げる、で下がります。<br>士気が尽きると半透明になって自陣の奥へ敗走し、敵が離れれば立て直します。<br>盤面の端まで逃げた部隊は失われます。<br>本陣の近くでは士気が下がりにくくなります。</li>
     <li><b>衝力と縦深</b>：<br>走り込んだ最初の一撃は、真後ろに続く味方が多いほど重く、相手の士気を大きく削ります。<br>受ける側も後ろに味方がいれば踏みとどまれます。薄い列は深い陣に押し破られます。</li>
     <li><b>目標</b>：<br>基本の目標は敵本陣ですが、近くの敵兵や自分を狙う敵兵には正対します。<br>弓兵と一対一になった歩兵・騎馬は1.5倍の速さで詰め寄ります。</li>
-    <li><b>ランチェスターの法則</b>：<br>戦力は兵数の二乗に比例します。正面からの消耗戦は数の多い側が大差で勝つため、局所的に数で上回る当たり方を探してください。</li>
+    <li><b>ランチェスターの法則</b>：<br>近接部隊（歩兵・騎馬）は組み合った相手としか戦えないため、損害は数の差どおりに進みます（第一法則）。<br>弓兵は離れた敵を全員で狙えるため、数の多い側が大差で勝ちます（第二法則：戦力は数の二乗に比例）。<br>局所的に数で上回る当たり方を探してください。</li>
   </ul>
   <h3>合戦中の操作</h3>
   <p>スイッチで全軍指示を切り替えます。</p>
@@ -289,9 +290,52 @@ dialog ul.laws li+li{margin-top:6px}
   </ul>
   <h3>評価</h3>
   <p>勝利で★、自軍の残存兵力25%以上で★★、45%以上で★★★。</p>
-  <p style="margin-top:14px;color:var(--muted);font-size:12px">寡兵の陣 — Lesser Forces　v0.0.1　© 2026 Gamifizm</p>
+  <p style="margin-top:14px;color:var(--muted);font-size:12px">寡兵の陣 — Lesser Forces　<span data-ver>v0.0.2</span>　© 2026 Gamifizm</p>
   <div class="row" style="margin-top:10px"><button class="btn" id="helpClose" type="button">閉じる</button></div>
 </dialog>
+
+<style>
+/* クイックガイドの吹き出し：紫の太枠に薄いグレー地。解説する場所から飛び出すように開く */
+.tut{position:fixed;left:8px;top:8px;z-index:40;width:min(400px,calc(100vw - 16px));background:#ececee;color:#111;border:4px solid #7b3fc6;border-radius:10px;padding:14px 18px;font-size:16px;line-height:1.75;box-shadow:0 8px 24px rgba(0,0,0,.3);display:grid;gap:8px}
+.tut.pop{animation:tutpop .42s cubic-bezier(.2,.9,.3,1.25)}
+@keyframes tutpop{from{transform:scale(.08);opacity:0}to{transform:scale(1);opacity:1}}
+.tut .tstep{font-size:14px;font-weight:700;letter-spacing:.08em;color:#7b3fc6}
+.tut b{color:#000}
+.tut .trow{display:flex;gap:10px;align-items:center}
+.tut .wait{margin-right:auto;font-size:14px;color:#555}
+.tut button{border:2px solid #7b3fc6;background:#7b3fc6;color:#fff;border-radius:5px;padding:6px 20px;font-size:16px;font-weight:700}
+.tuthl{position:fixed;z-index:39;pointer-events:none;border:3px dashed #7b3fc6;border-radius:12px;animation:tutpulse 1.2s ease-in-out infinite}   /* 解説中の場所：紫の点線で角丸に囲む */
+@keyframes tutpulse{50%{opacity:.3}}
+/* 正解の赤丸：線を引くように描いてから消える */
+.tutmaru{position:fixed;z-index:41;pointer-events:none;animation:maruout .3s 1s forwards}
+.tutmaru path{fill:none;stroke:#e0281e;stroke-width:5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1;animation:maru .38s ease-out forwards}
+@keyframes maru{to{stroke-dashoffset:0}}
+@keyframes maruout{to{opacity:0}}
+@media (prefers-reduced-motion:reduce){.tutmaru path{stroke-dashoffset:0}}
+.tutmaru.big path{stroke-width:7;animation-duration:.45s}
+@media (max-width:820px){.tut{font-size:14px;padding:12px 14px}.tut .tstep{font-size:13px}.tut button{font-size:15px}}   /* スマホ：文がはみ出さないよう一回り小さく */
+</style>
+<style>
+/* タイトル画面：開くたびに全面に出し、クリックでクイックガイドへ。画像は縦横比を保って全体を見せる */
+.title{position:fixed;inset:0;z-index:50;background:#f1f1f0;cursor:pointer;display:grid;place-items:center;overflow:hidden}
+.title .art{position:relative;width:min(100vw,calc(100vh * 16 / 9));aspect-ratio:16/9;container-type:inline-size}
+.title img{display:block;width:100%;height:100%}
+/* 案内は画像に重ね、「- Lesser Forces -」のすぐ下（画像の横62.5%・縦71%）。文字も画像の大きさに合わせて伸び縮みさせる */
+.title p{position:absolute;left:62.5%;top:71%;transform:translateX(-50%);margin:0;white-space:nowrap;font-family:var(--display);font-weight:800;font-size:max(12px,1.5cqw);letter-spacing:.3em;color:#1f4fa6;animation:titleblink 1.8s ease-in-out infinite}
+.title .tver{position:absolute;left:80.4%;top:64.6%;line-height:1.6;margin-top:2.2em;font-family:var(--body);font-weight:700;font-size:max(10px,.95cqw);color:#1f4fa6;letter-spacing:.04em}   /* 版：「- Lesser Forces -」の右、2行分下に小さく */
+.title.out{animation:titleout .4s ease forwards}
+@keyframes titleblink{50%{opacity:.35}}
+@keyframes titleout{to{opacity:0}}
+</style>
+<div class="title" id="title" role="button" tabindex="0" aria-label="寡兵の陣 — クリックしてはじめる">
+  <div class="art"><img src="img/title.png" alt="寡兵の陣 — Lesser Forces"><p id="titleHint">クリックしてはじめる</p><span class="tver" data-ver>v0.0.2</span></div>
+</div>
+<div class="tuthl" id="tutHl" hidden></div>
+<div class="tut" id="tut" role="dialog" aria-label="クイックガイド" aria-live="polite" hidden>
+  <div class="tstep" id="tutStep"></div>
+  <div id="tutText"></div>
+  <div class="trow"><span class="wait" id="tutWait"></span><button type="button" class="go" id="tutNext">次へ</button></div>
+</div>
 
 <script>
 /* ===== 戦闘コア（DOM非依存）: 陣形生成・兵種・自動戦闘シミュレーション ===== */
@@ -305,9 +349,9 @@ const TYPES = {
 };
 
 /* 陣形の性格。doc: engage=最寄りの敵と戦う / hq=敵本陣へ直進 / hold=その場で迎撃 */
-const FORM_DEFAULT = { doc: 'engage', speed: 1, atk: 1, def: 1, defFront: 1, flankAtk: 1, flankTaken: 1, flankImmune: false, chargeImmune: false, aura: 0, hqAtk: 1, turn: 3, aggro: 3.5, gap: 0, resolve: 1, zoc: 0.9, diag: false, rally: false, rearOnWing: false, shock: 1, mainGap: 0, arcAtk: 1, cavPref: 'wing' };
+const FORM_DEFAULT = { doc: 'engage', speed: 1, atk: 1, def: 1, defFront: 1, flankAtk: 1, flankTaken: 1, flankImmune: false, chargeImmune: false, aura: 0, hqAtk: 1, turn: 3, aggro: 3.5, gap: 0, resolve: 1, zoc: 0.9, diag: false, rally: false, rearOnWing: false, shock: 1, mainGap: 0, arcAtk: 1, cavPref: 'wing', push: false };   // push=縦深の陣：戦う味方の真後ろでは回り込まず後ろから押す
 const FORMS = {
-  gyorin: { name: '魚鱗', read: 'ぎょりん', origin: '日本・中国', atk: 1.05, aggro: 2.5,
+  gyorin: { name: '魚鱗', read: 'ぎょりん', origin: '日本・中国', atk: 1.05, aggro: 2.5, push: true,
     trait: '密集突撃：前2列は敵本陣へ直進し、前を塞ぐ敵だけを斬る。後ろの列が厚みで押す', desc: '三角形に密集し、縦深の厚みで押し込む。後ろの列が側面を受け持ち、最後列は後備として穴を埋める。' },
   kakuyoku: { name: '鶴翼', read: 'かくよく', origin: '日本・中国', flankAtk: 1.25, aggro: 6,
     trait: '包囲：側面・背面からの攻撃 +25%', desc: '翼は敵の横に並ぶまで進んでから内へ折れ、側背を突く。中央は薄く、本陣が近い。' },
@@ -321,14 +365,14 @@ const FORMS = {
     trait: '円陣：動かず迎撃。側背の弱点なし、被害 -5%', desc: '本陣を囲む円陣。輪が破れると控えが前へ出て塞ぎ、敵が半減すると反攻に転じる。' },
   engetsu: { name: '偃月', read: 'えんげつ', origin: '日本・中国', aura: 0.25,
     trait: '陣頭指揮：本陣の近くで攻撃力 +25%', desc: '大将が前線に立つ三日月。強いが本陣が危うい。' },
-  houshi: { name: '鋒矢', read: 'ほうし', origin: '日本・中国', doc: 'hq', speed: 1.25, atk: 1.15, hqAtk: 1.4, flankTaken: 1.2, shock: 2.2, cavPref: 'front',
+  houshi: { name: '鋒矢', read: 'ほうし', origin: '日本・中国', doc: 'hq', push: true, speed: 1.25, atk: 1.15, hqAtk: 1.4, flankTaken: 1.2, shock: 2.2, cavPref: 'front',
     trait: '一点突破：前2列は敵本陣へ直進し、前を塞ぐ敵だけを斬る。衝撃が大きく、本陣への攻撃 +40%、側背被害 +20%', desc: '矢印の陣。切っ先が薄い列や円陣を突き破り、後ろの列が側面を受け持つ。' },
-  phalanx: { name: 'ファランクス', read: '密集方陣', origin: '古代ギリシア', speed: 0.8, defFront: 0.6, flankTaken: 1.4, turn: 0.5, aggro: 2, resolve: 0.85, zoc: 1.2, enemyOnly: true,
+  phalanx: { name: 'ファランクス', read: '密集方陣', origin: '古代ギリシア', push: true, speed: 0.8, defFront: 0.6, flankTaken: 1.4, turn: 0.5, aggro: 2, resolve: 0.85, zoc: 1.2, enemyOnly: true,
     trait: '槍衾：正面被害 -40%、側背被害 +40%、鈍足', desc: '盾と槍の壁。正面は鉄壁、横腹は脆い。' },
   bullhorns: { name: '雄牛の角', read: 'インポンド・ザンコモ', origin: 'ズールー王国', speed: 1.1, flankAtk: 1.15, aggro: 6, rearOnWing: true, atk: 1.1, resolve: 0.9, enemyOnly: true,
     trait: '角と胸：攻撃 +10%、側背攻撃 +15%、速度 +10%', desc: '「胸」が受け止め、両の「角」が回り込み、角が閉じると「腰」が出る。' }
 };
-FORMS.line = { name: '横陣', read: 'おうじん', origin: '検証用', enemyOnly: true, hidden: true, trait: '', desc: '' };
+FORMS.line = { name: '横陣', read: 'おうじん', origin: '基本', enemyOnly: true, hidden: true, trait: '横二列に並ぶだけの基本の陣。特別な性格はない', desc: '' };
 for (const k in FORMS) FORMS[k] = Object.assign({ key: k }, FORM_DEFAULT, FORMS[k]);
 
 /* 陣形ごとの配置生成。座標は陣形ローカル（x:横, y:0が最前列で後方へ増える）。 */
@@ -414,6 +458,7 @@ function tagSlots(key, p) {
   else if (key === 'houshi') p.forEach((q, i) => { if (q[1] <= 1.0) tag[i] = 'pt'; });   // pt＝切っ先（前から2列目まで）
   else if (key === 'kakuyoku') p.forEach((q, i) => (tag[i] = Math.abs(q[0]) <= 0.95 ? 'main' : 'wing'));
   else if (key === 'gankou') tag.fill('ech');
+  else if (key === 'hoen' && n > 10) p.forEach((q, i) => { if (i >= n - 8) tag[i] = 'rear'; });   // 内側の8部隊＝控え（GEN.hoen は外の輪→内の輪の順に並べる）
   else if (key === 'engetsu') p.forEach((q, i) => { if (i >= 7) tag[i] = 'rear'; });
   else if (key === 'phalanx') p.forEach((q, i) => { if (q[1] > 0.5) tag[i] = 'rear'; });
   else if (key === 'bullhorns') { const h = Math.max(2, Math.round(n * 0.25)), l = Math.round(n * 0.12), c = n - 2 * h - l; p.forEach((q, i) => (tag[i] = i < c ? 'van' : i < c + 2 * h ? 'wing' : 'rear')); }
@@ -474,10 +519,20 @@ function armyCounts(key, n) {
 }
 function forceValue(counts) { return (counts.inf || 0) * TYPES.inf.val + (counts.arc || 0) * TYPES.arc.val + (counts.cav || 0) * TYPES.cav.val; }
 
-/* ランチェスター二乗則による「正面衝突したら」の予測 */
-function lanchester(p, e) {
-  const d = p * p - e * e, rem = Math.sqrt(Math.abs(d));
-  return { winner: d > 0 ? 0 : 1, remain: rem, rate: rem / (d > 0 ? p : e) };
+/* ランチェスター法則による「正面からぶつかったら」の予想。近接（歩兵・騎馬）は第一法則：一対一で組み合った分だけ削り合い、
+   余った兵は戦えない。弓は第二法則：数がそのまま火力になる。兵力は兵種の価値（歩兵1・弓1.25・騎馬2.5）で数え、
+   両軍の損害を少しずつ同時に進めて決着を見る。近接だけなら差、弓だけなら二乗の差の平方根が残る */
+function lanchester(pc, ec) {
+  const part = c => ({ m: (c.inf || 0) * TYPES.inf.val + (c.cav || 0) * TYPES.cav.val, a: (c.arc || 0) * TYPES.arc.val });
+  const s = [part(pc), part(ec)], init = s.map(x => x.m + x.a), parts = s.map(x => ({ ...x })), dt = 0.002;
+  for (let k = 0; k < 2e5; k++) {
+    const tot = s.map(x => x.m + x.a);
+    if (tot[0] <= init[0] * 1e-4 || tot[1] <= init[1] * 1e-4) break;
+    const dmg = [0, 1].map(i => Math.min(s[1 - i].m, tot[i]) + s[1 - i].a);   // 側 i が受ける損害：相手の近接は組み合えた分だけ、弓は全員
+    for (const i of [0, 1]) { const f = Math.max(0, 1 - dmg[i] * dt / tot[i]); s[i].m *= f; s[i].a *= f; }
+  }
+  const rem = s.map((x, i) => (x.m + x.a) / init[i]), winner = rem[0] >= rem[1] ? 0 : 1;
+  return { winner, rate: rem[winner], parts };
 }
 
 /* 段階的に入れた仕組みの切り替え（検証用）。fair=公平な同時解決 / groups=備の役割 / lock=拘束 / morale=士気と敗走 / impact=衝力と縦深 */
@@ -495,6 +550,8 @@ function createSim(stage, place, seed) {
   const e = stage.enemy;
   add(1, e.form, placeArmy(1, e.form, (e.fix || armyCounts(e.form, e.n !== undefined ? e.n : e.counts)), e.cx, e.cy, e.mirror));
   add(0, place.form, placeArmy(0, place.form, (place.fix || armyCounts(place.form, stage.player)), place.cx, place.cy, place.mirror));
+  /* 別働隊（指南用）：raid＝外側を迂回して敵本陣だけを狙う / hold＝合図まで待機 / inv＝被害を受けない / pow＝攻撃力の倍率 */
+  for (const x of stage.extra || []) { add(1, e.form, [{ type: x.type, g: 'raid', x: x.x, y: x.y }]); Object.assign(units[units.length - 1], { raid: true, hold: !!x.hold, inv: !!x.inv, pow: x.pow || 1 }); }
   const hq = [units.find(u => u.side === 0 && u.type === 'hq'), units.find(u => u.side === 1 && u.type === 'hq')];
   for (const u of units) { const d = (u.x - hq[u.side].x) * (u.side === 0 ? 1 : -1); u.slip = (Math.abs(d) < 1e-6 ? 1 : Math.sign(d)) * (u.side === 0 ? 1 : -1); }
   const sim = { units, hq, t: 0, contact: false, contactT: 0, lastHit: 0, counter: [false, false], shots: [], deaths: [], samples: [], over: null, duel: false,
@@ -559,6 +616,27 @@ function turnTo(u, tx, ty, max) {
   return u.fx * tx + u.fy * ty;
 }
 
+/* 回り込み：u から標的 t への道を塞いでいる最も手前の味方（2.2マス以内） */
+function blockerOf(u, tx, ty, alive) {
+  const dx = tx - u.x, dy = ty - u.y, l = Math.hypot(dx, dy) || 1e-6; let b = null, bd = 1e9;
+  for (const o of alive) if (o !== u && o.side === u.side && !o.rout) {
+    const vx = o.x - u.x, vy = o.y - u.y, a = (vx * dx + vy * dy) / l, lat = Math.abs(vx * dy - vy * dx) / l;
+    if (a > 0 && a < l && a < 2.2 && lat < u.T.r + o.T.r && a < bd) { bd = a; b = o; }
+  }
+  return b;
+}
+/* 標的の周り12方向のうち、誰もいない面で一番近い場所。8マスより遠回りなら諦める */
+function freeSlot(u, t, alive) {
+  const R = t.T.r + u.T.r + 0.05; let best = null, bc = 8;
+  for (let k = 0; k < 12; k++) {
+    const a = k * Math.PI / 6, x = t.x + Math.cos(a) * R, y = t.y + Math.sin(a) * R;
+    if (x < 0.5 || x > FIELD.W - 0.5 || y < 0.5 || y > FIELD.H - 0.5) continue;
+    let ok = true; for (const o of alive) if (o !== u && o !== t && Math.hypot(o.x - x, o.y - y) < o.T.r + u.T.r * 0.9) { ok = false; break; }
+    const c = Math.hypot(x - u.x, y - u.y); if (ok && c < bc) { bc = c; best = { x, y }; }
+  }
+  return best;
+}
+
 /* 縦深：真後ろに続く味方の数（最大3）。押す力と粘りの源 */
 function depthOf(u, alive) {
   let n = 0;
@@ -576,7 +654,7 @@ function resist(sim, u) {
 /* 攻撃は「予約」して、全員の行動が決まってから同時に解決する（先に動いた側が得をしない） */
 function attack(sim, a, d) {
   a.cd = a.T.cd; a.lastAtk = sim.t;
-  let m = a.T.atk * a.F.atk * (a.T.range ? a.F.arcAtk : 1), kind = 'front', shock = 0;
+  let m = a.T.atk * a.F.atk * (a.T.range ? a.F.arcAtk : 1) * (a.pow || 1), kind = 'front', shock = 0;
   const hq = sim.hq[a.side];
   if (a.F.aura && hq.alive && Math.hypot(a.x - hq.x, a.y - hq.y) < 5) m *= 1 + a.F.aura;
   if (!a.T.range) {
@@ -602,7 +680,7 @@ function attack(sim, a, d) {
 }
 function applyHit(sim, h) {
   const d = h.d; if (!d.alive) return;
-  d.hp -= h.m; d.flash = 0.14; d.hitKind = h.kind; sim.lastHit = sim.t; if (h.melee) sim.events.push('hit');
+  if (!d.inv) d.hp -= h.m; d.flash = 0.14; d.hitKind = h.kind; sim.lastHit = sim.t; if (h.melee) sim.events.push('hit');
   if (d.F.doc === 'hold') d.released = true;
   if (h.melee) d.free = true;
   if (OPT.morale && d.type !== 'hq') d.m -= (h.m / d.max * 50 * (h.kind === 'rear' ? 2.2 * d.F.flankTaken : h.kind === 'side' ? 1.6 * d.F.flankTaken : 1) + h.shock) * resist(sim, d);
@@ -627,6 +705,19 @@ function commitReserve(sim, d) {
   let b = null, bd = 1e9;
   for (const o of sim.units) if (o.alive && o.side === d.side && o.g === 'rear' && !o.free && !o.rout) { const x = Math.hypot(o.x - d.x, o.y - d.y); if (x < bd) { bd = x; b = o; } }
   if (b) b.free = true;
+}
+
+/* 別働隊の動き：敵本陣の手前にいるうちは盤面の端沿いに進み（迂回）、本陣と横に並んだら本陣へ向かって攻める。拘束も士気も受けない */
+function raidStep(sim, u, dt) {
+  const h = sim.hq[1 - u.side]; u.tgt = null;
+  if (u.hold || !h.alive) return;
+  const fwd = u.side === 0 ? -1 : 1;
+  let tx = h.x, ty = h.y;
+  if ((h.y - u.y) * fwd > 1.5) { tx = u.x < FIELD.W / 2 ? 1 : FIELD.W - 1; ty = h.y; }
+  const dx = tx - u.x, dy = ty - u.y, d = Math.hypot(dx, dy) || 1e-6;
+  turnTo(u, dx / d, dy / d, 6 * dt);
+  if (edge(u, h) <= reach(u)) { u.tgt = h; if (u.cd <= 0) attack(sim, u, h); return; }
+  const sp = u.T.speed * dt; u.mvx = dx / d * sp; u.mvy = dy / d * sp;
 }
 
 function finish(sim, win, reason, draw) { sample(sim); sim.over = { win, reason, t: sim.t, draw: !!draw }; }
@@ -679,6 +770,7 @@ function step(sim, dt) {
       else if ((u.side === 0 ? FIELD.H - 0.6 - u.y : u.y - 0.6) <= 0.05) { u.alive = false; u.fled = true; commitReserve(sim, u); }
       continue;
     }
+    if (u.raid) { raidStep(sim, u, dt); continue; }
     /* --- 弓兵と一対一で向き合った近接部隊・本陣は詰め寄る --- */
     u.charge = null;
     if (u.type !== 'arc' && u.g !== 'pt') {   // 切っ先は弓兵にも構わず本陣へ
@@ -764,7 +856,9 @@ function step(sim, dt) {
     }
     else if (u.charge) t = u.charge;
     else if (!t || (u.think <= 0 && (t.type === 'hq' || edge(u, t) > reach(u)))) t = pickTarget(sim, u, alive);
+    const rethink = u.think <= 0;
     if (u.think <= 0) u.think = 0.25;
+    if (u.det && (u.det.t !== t || !t)) u.det = null;
     u.tgt = t;
     let tx, ty, stop;
     if (t) { tx = t.x; ty = t.y; stop = edge(u, t) <= reach(u); }
@@ -773,22 +867,41 @@ function step(sim, dt) {
     let aim = 1;
     if (t || !stop) aim = turnTo(u, dx / d, dy / d, u.F.turn * dt);
     if (stop) { if (t && u.cd <= 0 && (u.T.range || aim > 0.5)) attack(sim, u, t); continue; }
-    let vx = dx / d, vy = dy / d;
-    if (u.stuck > 0.15) {
+    let vx = dx / d, vy = dy / d, wx = dx / d, wy = dy / d;
+    /* 回り込み（歩兵・騎馬）：前の味方に塞がれて標的に届かないときは、標的の空いている面へ回って直接当たる。
+       縦深の陣（push）は、戦っている味方の真後ろなら回らずに後ろから押す */
+    if (t && !u.T.range && (u.det || u.stuck > 0.15)) {
+      if (rethink || !u.det) {
+        const b = blockerOf(u, tx, ty, alive);
+        const pushing = b && u.F.push && Math.abs((b.x - u.x) * wy - (b.y - u.y) * wx) < 0.9 && b.tgt && b.tgt.alive && edge(b, b.tgt) <= reach(b) + 0.1;
+        const slot = b && !pushing ? freeSlot(u, t, alive) : null;
+        u.det = slot ? { t, x: slot.x, y: slot.y } : null;
+      }
+      if (u.det) {
+        let mx = u.det.x - u.x, my = u.det.y - u.y; const ml = Math.hypot(mx, my) || 1e-6; mx /= ml; my /= ml;
+        const ob = blockerOf(u, u.det.x, u.det.y, alive);
+        if (ob && Math.hypot(ob.x - u.x, ob.y - u.y) < 1.6) {   // 回る途中の味方は、空いている側へ避けて通る
+          const c = mx * (ob.y - u.y) - my * (ob.x - u.x), px = c > 0 ? my : -my, py = c > 0 ? -mx : mx;
+          mx = mx * 0.35 + px; my = my * 0.35 + py; const l = Math.hypot(mx, my); mx /= l; my /= l;
+        }
+        vx = mx; vy = my; wx = mx; wy = my;
+      }
+    }
+    if (!u.det && u.stuck > 0.15) {
       let qx = -vy, qy = vx; if (qx * u.slip < 0) { qx = -qx; qy = -qy; }
       vx = vx * 0.35 + qx; vy = vy * 0.35 + qy; const l = Math.hypot(vx, vy); vx /= l; vy /= l;
     }
     /* 騎馬は突撃距離（約5マス）に入るまで歩兵と歩調を合わせる。単騎で先行して各個撃破されないため */
     const pace = u.type === 'cav' && OPT.groups && t && !u.charge && edge(u, t) > 5 ? TYPES.inf.speed : u.T.speed;
     const sp = Math.min(pace * u.F.speed * (u.charge ? 1.5 : u.g === 'ech' && OPT.groups ? 1.3 : 1) * dt, t ? 1e9 : d);
-    u.mvx = vx * sp; u.mvy = vy * sp; u.wx = dx / d; u.wy = dy / d; u.ws = sp;
+    u.mvx = vx * sp; u.mvy = vy * sp; u.wx = wx; u.wy = wy; u.ws = sp;
   }
 
   /* --- 同時解決：移動 → ダメージ → 敗走判定 --- */
   for (const u of alive) { u.x += u.mvx; u.y += u.mvy; }
   const hits = sim.pending; sim.pending = [];
   for (const h of hits) applyHit(sim, h);
-  for (const u of alive) if (u.alive && OPT.morale && !u.rout && u.type !== 'hq' && u.m <= 0) {
+  for (const u of alive) if (u.alive && OPT.morale && !u.rout && !u.raid && u.type !== 'hq' && u.m <= 0) {   // 別働隊は敗走しない
     u.rout = true; u.routT = 0; u.tgt = null; sim.routs[u.side]++; sim.events.push('rout');
     for (const o of alive) if (o.alive && o !== u && o.side === u.side && o.type !== 'hq' && !o.rout && Math.hypot(o.x - u.x, o.y - u.y) < 4) o.m -= 6 * resist(sim, o);
     commitReserve(sim, u);
@@ -838,14 +951,19 @@ function tally(sim) {
 }
 
 const STAGES = [
+  { name: '指南', sub: '操作の手ほどき', tutorial: true,
+    enemy: { form: 'line', n: 6, cx: 12, cy: 8 },
+    extra: [{ type: 'cav', x: 2, y: 9, hold: true, inv: true, pow: 0.05 }],   // 外側に控える無敵の騎馬。合図で迂回して本陣を襲う（攻撃は弱く、本陣は落ちない）
+    player: 9,
+    hint: '兵力はこちらが上。案内に沿って、陣形選び・布陣・開始・合戦中の操作を一通り試す。' },
   { name: '初陣', sub: '互角の兵力で、陣形の違いを確かめる',
     enemy: { form: 'gyorin', n: 9, cx: 12, cy: 8 },
     player: 9,
     hint: '兵力は互角。魚鱗に魚鱗をぶつけても押し切れない。受け止めるか、突き破るか。' },
-  { name: '鶴の翼', sub: '広げた翼の付け根は薄い',
+  { name: '鶴の翼', sub: '翼の先は一列で薄い',
     enemy: { form: 'kakuyoku', n: 11, cx: 12, cy: 8 },
     player: 10,
-    hint: '包まれる前に、薄い中央の奥にある本陣を落とせるか。' },
+    hint: '中央は左右の翼に囲まれた袋の底。正面から入れば包まれる。端に寄って、一列に伸びた翼の先から崩せるか。' },
   { name: '槍の壁', sub: '古代ギリシアの密集方陣',
     enemy: { form: 'phalanx', n: 15, cx: 12, cy: 8 },
     player: 11,
@@ -866,7 +984,8 @@ if (typeof module !== 'undefined') module.exports = { armyCounts, totalOf, MIX, 
 <script>
 /* ===== 画面：布陣・描画・結果表示 ===== */
 const $ = id => document.getElementById(id);
-const VERSION = '0.0.1';
+const VERSION = '0.0.2';
+document.querySelectorAll('[data-ver]').forEach(e => (e.textContent = 'v' + VERSION));   // 版の表記（見出し・遊び方・タイトル）はここだけで決める
 const KEY = 'kahei-no-jin-v1';
 let save = { stars: [], zoom: true, sound: true };
 try { save = Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
@@ -874,10 +993,11 @@ if (!save.order2) { const a = save.stars[3], b = save.stars[4]; save.stars[3] = 
 if (!save.order3) { const a = save.stars[2], b = save.stars[3]; save.stars[2] = b || 0; save.stars[3] = a || 0; save.order3 = true; }   // 第3陣と第4陣を入れ替えたので、クリア記録も入れ替える
 if (!save.order4) { const a = save.stars[3], b = save.stars[4]; save.stars[3] = b || 0; save.stars[4] = a || 0; save.order4 = true; }   // 第4陣と第5陣を再度入れ替えた分
 if (!save.order5) { const a = save.stars[2], b = save.stars[3]; save.stars[2] = b || 0; save.stars[3] = a || 0; save.order5 = true; }   // 第3陣と第4陣を再度入れ替えた分
+if (!save.order6) { save.stars.unshift(0); save.order6 = true; }   // 先頭に指南（第0陣）を足したので、クリア記録を1つ後ろへずらす
 save.zoom = true; save.sound = true;   // 効果音と自動ズームは、開くたびにオンから始める
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
 
-const st = { stage: 0, form: 'gyorin', cx: 12, cy: 29, mirror: false, guard: false };
+const st = { stage: save.stars.some(n => n > 0) ? 1 : 0, form: 'gyorin', cx: 12, cy: 29, mirror: false, guard: false };   // 記録がまったくない初回だけ指南から始める
 let phase = 'deploy', sim = null, lay = null, speed = 4, acc = 0, last = 0, cell = 16, dpr = 1, col = {}, drag = null, endTimer = 0;
 let paused = false, wasGuarding = false, holdUntil = 0, sel = null; const cam = { x: FIELD.W / 2, y: FIELD.H / 2, z: 1 }, ZMAX_AUTO = 3.2, ZMAX = 6;
 const STEP = 1 / 30, cv = $('cv'), ctx = cv.getContext('2d');
@@ -913,6 +1033,8 @@ function drawUnit(g, x, y, c, type, side, hp, flash, kind, fx, fy, rout) {
   g.restore();
 }
 
+/* 部隊の備（そなえ）の表示名。切っ先と梯形は先鋒、別働隊は翼として見せる（本陣は兵種名だけ） */
+const ROLE = { van: '先鋒', pt: '先鋒', ech: '先鋒', wing: '翼', raid: '翼', main: '中備', rear: '後備' };
 function draw() {
   const c = cell, W = FIELD.W * c, H = FIELD.H * c, g = ctx;
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -937,7 +1059,7 @@ function draw() {
   if (sel && (!sel.alive || !sim || !sim.units.includes(sel))) sel = null;
   if (sel) {   // クリックした部隊の兵種と体力を、部隊の上に表示
     const z = cam.z, sx = (sel.x - cam.x) * c * z + W / 2, sy = (sel.y - cam.y) * c * z + H / 2, r = (sel.T.r + 0.25) * c * z;
-    const color = sel.side === 0 ? col.ally : col.foe, msg = `${sel.T.name} ${Math.ceil(sel.hp / sel.max * 100)}%` + (sel.rout ? '（敗走中）' : '');
+    const color = sel.side === 0 ? col.ally : col.foe, msg = `${sel.T.name}${ROLE[sel.g] ? '・' + ROLE[sel.g] : ''} ${Math.ceil(sel.hp / sel.max * 100)}%` + (sel.rout ? '（敗走中）' : '');
     g.strokeStyle = col.ink; g.lineWidth = 1.5; g.setLineDash([3, 3]); g.strokeRect(sx - r, sy - r, r * 2, r * 2); g.setLineDash([]);
     g.font = `700 12px ${getComputedStyle(document.body).fontFamily}`; g.textBaseline = 'middle'; g.textAlign = 'center';
     const tw = g.measureText(msg).width + 14, bx = Math.min(W - tw - 2, Math.max(2, sx - tw / 2)), by = sy - r - 24 < 2 ? sy + r + 4 : sy - r - 24;
@@ -996,21 +1118,23 @@ function setPhase(p) {
   document.querySelectorAll('.fbtn').forEach(b => (b.disabled = p === 'battle'));
 }
 function setGuard(on, sound) {
-  if (sound && on !== st.guard) gong(on ? 1 : 2);
+  if (sound && on !== st.guard) gong(on ? 'guard' : 'attack');
   st.guard = on; if (sim) sim.guard[0] = on;
   $('modeSw').setAttribute('aria-checked', on); $('modeAtk').classList.toggle('sel', !on); $('modeDef').classList.toggle('sel', on);
+  if (sound) tutGuard(on);   // sound＝プレイヤーの操作による切り替え
 }
 function resetGuard() { setGuard(false, false); }
-function toDeploy() { clearTimeout(endTimer); finale = false; resetGuard(); paused = false; resetCam(); setPhase('deploy'); rebuild(); }
+function toDeploy() {
+  fanStop(); clearTimeout(endTimer); finale = false; resetGuard(); paused = false; resetCam(); setPhase('deploy'); rebuild(); tutDeploy(); }
 function renderStage() {
   const s = stage(), e = FORMS[s.enemy.form];
-  $('stName').innerHTML = `<small>第${st.stage + 1}陣 ／ 全${STAGES.length}陣</small>${s.name}<small>${s.sub}</small>`;
+  $('stName').innerHTML = `<small>第${st.stage}陣 ／ ${s.tutorial ? '指南' : '全' + (STAGES.length - 1) + '陣'}</small>${s.name}<small>${s.sub}</small>`;
   $('stHint').textContent = s.hint;
   $('eName').textContent = e.name; $('eOrigin').textContent = e.read + '・' + e.origin; $('eTrait').textContent = e.trait;
   $('eForce').textContent = `兵力 ${stage().enemy.n}：${total(eCounts())}部隊（${countText(eCounts())}）`;
   $('stages').innerHTML = STAGES.map((x, i) => {
-    const n = save.stars[i] || 0, open = i === 0 || (save.stars[i - 1] || 0) > 0;
-    return `<button class="chip" type="button" data-i="${i}" ${open ? '' : 'disabled'} aria-current="${i === st.stage}" title="${x.name}">${i + 1}<small>${'★'.repeat(n)}</small></button>`;
+    const n = save.stars[i] || 0, open = i <= 1 || (save.stars[i - 1] || 0) > 0;   // 指南と第1陣は最初から選べる
+    return `<button class="chip" type="button" data-i="${i}" ${open ? '' : 'disabled'} aria-current="${i === st.stage}" title="${x.name}">${i}<small>${'★'.repeat(n)}</small></button>`;
   }).join('');
   $('picker').innerHTML = playable.map(k => `<button class="fbtn" type="button" data-k="${k}" aria-pressed="${k === st.form}" title="${FORMS[k].read}"><canvas data-k="${k}"></canvas><span>${FORMS[k].name}</span></button>`).join('');
   drawMinis(); renderForm();
@@ -1019,12 +1143,17 @@ function renderForm() {
   const f = FORMS[st.form];
   $('pName').textContent = f.name; $('pRead').textContent = f.read; $('pTrait').textContent = f.trait; $('pDesc').textContent = f.desc;
   $('pForce').textContent = `兵力 ${stage().player}：${total(pCounts())}部隊（${countText(pCounts())}）`;
-  const P = forceValue(pCounts()), E = forceValue(eCounts()), L = lanchester(P, E), who = L.winner ? '敵軍' : '自軍';
-  $('law').innerHTML = `戦力は 自軍 <b>${P.toFixed(1)}</b> 対 敵軍 <b>${E.toFixed(1)}</b>。二乗すると <b>${Math.round(P * P)}</b> 対 <b>${Math.round(E * E)}</b>。` +
-    (L.rate < 0.02 ? '正面からの消耗戦なら共倒れの計算。' : `正面からの消耗戦なら、${who}が戦力の <b>${Math.round(L.rate * 100)}%</b> を残して勝つ計算。`);
+  const L = lanchester(pCounts(), eCounts()), who = L.winner ? '敵軍' : '自軍', num = x => String(+x.toFixed(2));
+  $('law').innerHTML = `近接（歩兵・騎馬）は第一法則、弓兵は第二法則で計算。<br>戦力は 自軍 近接 <b>${num(L.parts[0].m)}</b>・弓 <b>${num(L.parts[0].a)}</b> 対 敵軍 近接 <b>${num(L.parts[1].m)}</b>・弓 <b>${num(L.parts[1].a)}</b>。` +
+    (L.rate < 0.02 ? '正面からの消耗戦なら共倒れの予想。' : `正面からの消耗戦なら、${who}が戦力の <b>${Math.round(L.rate * 100)}%</b> を残して勝つ予想。`);
   document.querySelectorAll('.fbtn').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === st.form));
 }
-function loadStage(i) { st.stage = i; st.cx = 12; st.cy = 29; st.mirror = false; renderStage(); toDeploy(); }
+function loadStage(i) {
+  fanStop();
+  const wasTut = stage().tutorial; st.stage = i; st.cx = 12; st.cy = 29; st.mirror = false;
+  if (stage().tutorial) setSpeed(1); else if (wasTut) setSpeed(4);   // クイックガイドだけ×1で見せ、抜けたら既定の×4に戻す
+  tutShow(stage().tutorial ? 0 : wasTut && i === 1 ? TI.help : -1); renderStage(); toDeploy();   // ガイドを終えて第1陣へ：「遊び方」を案内
+}
 
 function hud() {
   const a = sim ? strength(sim, 0) : 1, e = sim ? strength(sim, 1) : 1;
@@ -1037,20 +1166,21 @@ function hud() {
 }
 
 /* --- 戦闘と結果 --- */
-function start() { if (phase !== 'deploy') return; resetGuard(); rebuild(); acc = 0; paused = false; wasGuarding = false; gong(2); holdUntil = save.sound ? performance.now() + 650 : 0; setPhase('battle'); }   // ドラ（0.15秒＋余韻0.4秒）が鳴り終わるまで進軍を待つ
+function start() { if (phase !== 'deploy') return; fanStop(); const sr = $('startBtn').getBoundingClientRect(); resetGuard(); rebuild(); acc = 0; paused = false; wasGuarding = false; gong('attack'); holdUntil = save.sound ? performance.now() + 650 : 0; setPhase('battle'); tutStarted(sr); }   // ドラ（0.15秒＋余韻0.4秒）が鳴り終わるまで進軍を待つ
 function starsFor(r, win) { return !win ? 0 : r.player.remain >= 0.45 ? 3 : r.player.remain >= 0.25 ? 2 : 1; }
 let finale = false;
 function showThanks() {
   finale = false;
-  $('card').innerHTML = `<p class="thanks">ご試遊ありがとうございました。<br>次のバージョンもお楽しみに！</p><p class="thanks sign">Gamifizm</p>
+  $('card').innerHTML = `<p class="thanks">テスト版はここまでです。<br>ご試遊ありがとうございました。<br>次のバージョンもお楽しみに！</p><p class="thanks sign">Gamifizm</p>
     <div class="row"><button class="btn sub" id="retryBtn" type="button">布陣に戻る</button></div>`;
   $('retryBtn').onclick = toDeploy;
+  if (audio()) try { fanfare(); } catch (e) {}   // 全陣突破：お礼の表示とともにファンファーレ「勝鬨」
 }
 function showResult() {
   const r = tally(sim), win = sim.over.win, n = starsFor(r, win), s = stage();
   se(win ? 'win' : 'lose');
   if (n > (save.stars[st.stage] || 0)) { save.stars[st.stage] = n; persist(); }
-  const L = lanchester(forceValue(pCounts()), forceValue(eCounts())), lastStage = st.stage === STAGES.length - 1;
+  const L = lanchester(pCounts(), eCounts()), lastStage = st.stage === STAGES.length - 1;
   const ratio = r.enemy.pts / Math.max(1, r.player.pts);
   $('card').innerHTML = `
     <h2 class="${win ? 'win' : 'lose'}">${win ? '勝利' : '敗北'}</h2>
@@ -1062,7 +1192,7 @@ function showResult() {
       <span>戦果比<small>敵の被害 ÷ 自軍の被害</small></span><b>×${ratio.toFixed(2)}</b>
     </div>
     <canvas id="chart" aria-label="両軍の残存兵力の推移"></canvas>
-    <p>二乗則の予測は「${L.rate < 0.02 ? '共倒れ' : (L.winner ? '敵軍' : '自軍') + 'が ' + Math.round(L.rate * 100) + '% 残して勝利'}」。実際の残存は 自軍 ${Math.round(r.player.remain * 100)}%、敵軍 ${Math.round(r.enemy.remain * 100)}%。</p>
+    <p>ランチェスター法則の予想は「${L.rate < 0.02 ? '共倒れ' : (L.winner ? '敵軍' : '自軍') + 'が ' + Math.round(L.rate * 100) + '% 残して勝利'}」。実際の残存は 自軍 ${Math.round(r.player.remain * 100)}%、敵軍 ${Math.round(r.enemy.remain * 100)}%。</p>
     ${win && lastStage ? '<p>全5陣を突破しました。</p>' : ''}
     <div class="row">
       ${win && lastStage ? '<button class="btn" id="finBtn" type="button">Next</button>' : '<button class="btn sub" id="retryBtn" type="button">布陣をやり直す</button>'}
@@ -1073,6 +1203,7 @@ function showResult() {
   if ($('retryBtn')) $('retryBtn').onclick = toDeploy;
   if ($('nextBtn')) $('nextBtn').onclick = () => loadStage(st.stage + 1);
   if ($('finBtn')) $('finBtn').onclick = showThanks;   // 最終面クリア：Next でお礼の表示へ
+  tutResult(win);   // クイックガイドの締め：右に完了の吹き出し
 }
 function drawChart() {
   const m = $('chart'), w = m.clientWidth, h = m.clientHeight || 110, g = m.getContext('2d'), S = sim.samples, T = Math.max(1, S[S.length - 1].t);
@@ -1116,23 +1247,69 @@ function noise(dur, vol, at, rate) {
   n.connect(g); g.connect(master); n.start(t); n.stop(t + dur + 0.02);
 }
 const SE = {
+  ping() { tone('square', 1319, 1319, 0.06, 0.12); tone('square', 1976, 1976, 0.18, 0.12, 0.07); },   // クイックガイドの正解：ピコン（ミ→シの2音）
   hit() { noise(0.05, 0.22, 0, 0.9); tone('square', 170, 90, 0.05, 0.12); },                       // バトル音：短い打撃
   shot() { tone('square', 1500, 520, 0.07, 0.1); },                                                 // 遠隔攻撃：高音の下降
   rout() { tone('square', 660, 660, 0.06, 0.14); tone('square', 494, 494, 0.06, 0.14, 0.07); tone('square', 370, 330, 0.1, 0.14, 0.14); },   // 敗走：下降3音
   kill() { tone('square', 440, 440, 0.05, 0.15); tone('square', 330, 330, 0.05, 0.15, 0.055); tone('square', 247, 247, 0.05, 0.15, 0.11); tone('square', 165, 110, 0.14, 0.16, 0.165); noise(0.06, 0.12, 0.165, 0.5); },   // 消滅：敗走より低く速い下降4音、最後だけ沈む
-  win() { [523, 659, 784, 1047].forEach((f, i) => tone('square', f, f, i === 3 ? 0.28 : 0.08, 0.13, i * 0.085)); tone('square', 1319, 1319, 0.24, 0.07, 0.3); },   // 勝利：駆け上がる4音
+  win() { [523, 659, 784, 1047].forEach((f, i) => tone('square', f, f, i === 3 ? 0.28 : 0.08, 0.13, i * 0.085)); tone('square', 1319, 1319, 0.24, 0.07, 0.3); },   // 勝利：駆け上がる4音（ファンファーレは全陣突破のお礼の表示で鳴らす）
   lose() { [392, 330, 262].forEach((f, i) => tone('square', f, i === 2 ? 247 : f, i === 2 ? 0.34 : 0.13, 0.12, i * 0.15)); },                                  // 敗北：ゆっくり下がる3音
-  /* ドラ：矩形波の和音（低い長三和音ミ・ソ♯・シ・ミに、1オクターブ下のミを足した5音。開戦も本陣守備も同じ音）。tail は長さ（秒） */
-  gong(at, tail, mul) { at = at || 0; mul = mul || 1; for (const [f, v] of [[82.5, 0.13], [165, 0.12], [208, 0.1], [247, 0.1], [330, 0.13]]) tone('square', f * mul, f * mul, tail, v * 0.75, at); }
+  /* ドラ：矩形波の和音（低いミを根音に、5音を同時に）。shape＝根音からの半音、root＝根音をずらす半音、tail＝長さ（秒） */
+  gong(at, shape, root) { const V = [0.13, 0.12, 0.1, 0.1, 0.13]; shape.forEach((k, i) => { const f = 82.5 * Math.pow(2, (root + k) / 12); tone('square', f, f, 0.4, V[i] * 0.75, at); }); }
 };
-const SE_GAP = { hit: 0.07, shot: 0.06, rout: 0.2, kill: 0.2, gong: 0.3, win: 0.5, lose: 0.5 };
+/* 勝利のファンファーレ（オリジナル曲「勝鬨」約3秒）。戦国の合戦風に、旋律＝25%パルス（篠笛役）、持続音＝矩形波、ベース＝三角波、
+   和太鼓＝ノイズ＋三角波の胴鳴り、縁打ち＝高いノイズ。音階はラ・ド・レ・ミ・ソ（民謡音階）で、主音ラで終わる。
+   音名は MIDI 番号、長さは16分音符（144BPM）単位。途中で次の陣へ進んだら fanStop() で止める */
+let fanNodes = [], pulse25 = null;
+const FAN_U = 60 / 144 / 4;
+function chip(type, midi, at, len, vol, from) {
+  const t = AC.currentTime + at, dur = len * FAN_U, o = AC.createOscillator(), g = AC.createGain(), hz = k => 440 * Math.pow(2, (k - 69) / 12);
+  if (type === 'p25') { if (!pulse25) { const n = 32, re = new Float32Array(n), im = new Float32Array(n); for (let k = 1; k < n; k++) re[k] = 2 / (k * Math.PI) * Math.sin(k * Math.PI * 0.25); pulse25 = AC.createPeriodicWave(re, im); } o.setPeriodicWave(pulse25); }
+  else o.type = type;
+  if (from) { o.frequency.setValueAtTime(hz(from), t); o.frequency.exponentialRampToValueAtTime(hz(midi), t + Math.min(0.25, dur * 0.4)); }   // しゃくり上げ
+  else o.frequency.setValueAtTime(hz(midi), t);
+  g.gain.setValueAtTime(vol, t); g.gain.setValueAtTime(vol, t + dur * 0.85); g.gain.linearRampToValueAtTime(0, t + dur * 0.98);   // 平らに鳴らして切る
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + dur); fanNodes.push(o);
+}
+function taiko(at, dur) {   // 和太鼓：低いノイズに、高さが下がる三角波の胴鳴りを重ねる
+  const t = AC.currentTime + at, o = AC.createOscillator(), g = AC.createGain();
+  o.type = 'triangle'; o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(50, t + dur);
+  g.gain.setValueAtTime(0.3, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.02); fanNodes.push(o);
+  noise(dur, 0.1, at, 0.3);
+}
+function fanfare() {
+  fanStop();
+  const seq = (type, vol, notes) => { let at = 0; for (const [m, l, f] of notes) { if (m) chip(type, m, at, l, vol, f); at += l * FAN_U; } };
+  /* 旋律：問い「ラドレーミレラ」→ 答え「レミソラソミ ラ〜」（最後はソからしゃくり上げる） */
+  seq('p25', 0.11, [[69, 2], [72, 2], [74, 3], [76, 1], [74, 2], [69, 2], [74, 2], [76, 2], [79, 2], [81, 1], [79, 1], [76, 2], [81, 6, 79]]);
+  /* 持続音：ラとミの空五度、最後はラ・ミを1段上げて開く */
+  seq('square', 0.035, [[57, 12], [57, 10], [64, 6]]);
+  seq('square', 0.03, [[64, 12], [62, 10], [69, 6]]);
+  seq('triangle', 0.2, [[45, 6], [43, 6], [45, 4], [43, 6], [45, 6]]);
+  /* 太鼓：頭に「ドン・ドドン」、拍ごとの「ドン」と間の縁打ち「カッ」、連打から最後の「ドン！」 */
+  for (const b of [0, 2, 3, 4, 8, 12, 16, 18, 19, 20, 21]) taiko(b * FAN_U, 0.22);
+  for (const b of [6, 10, 14]) noise(0.02, 0.06, b * FAN_U, 3);
+  taiko(22 * FAN_U, 0.7); noise(0.8, 0.12, 22 * FAN_U, 0.2);
+}
+function fanStop() { if (!AC) return; for (const o of fanNodes) try { o.stop(); } catch (e) {} fanNodes = []; }
+const SE_GAP = { ping: 0.1, hit: 0.07, shot: 0.06, rout: 0.2, kill: 0.2, gong: 0.3, win: 0.5, lose: 0.5 };
 function se(name, arg) {
   if (!audio()) return;
   const now = AC.currentTime; if (now - (lastSE[name] || -1) < SE_GAP[name]) return;
   lastSE[name] = now; try { SE[name](arg); } catch (e) {}
 }
-/* 1回＝「ダン！」、2回＝「ダン、ダン！」（1打目は切らずに最後まで鳴らし、余韻に2打目を重ねる） */
-function gong(times) { if (!audio()) return; try { if (times === 2) { SE.gong(0, 0.4); SE.gong(0.15, 0.4, 1.1225); }   /* 2打目は1音（全音1つ）高い */ else SE.gong(0, 0.4); } catch (e) {} }
+/* ドラ2打（間 0.15 秒。1打目は切らずに鳴らし、余韻に2打目を重ねる）
+   attack＝開始・敵陣制圧：属七（シ）→ 主和音（ミ）。決まった、行くぞ
+   guard ＝本陣守備：長三和音（ミ）→ 全音下の短三和音（レ）。下がって暗くなる、危機 */
+const GONG_MAJ = [0, 12, 16, 19, 24], GONG_MIN = [0, 12, 15, 19, 24], GONG_DOM7 = [0, 12, 16, 22, 24];
+function gong(kind) {
+  if (!audio()) return;
+  try {
+    if (kind === 'guard') { SE.gong(0, GONG_MAJ, 0); SE.gong(0.15, GONG_MIN, -2); }
+    else { SE.gong(0, GONG_DOM7, -5); SE.gong(0.15, GONG_MAJ, 0); }
+  } catch (e) {}
+}
 function playEvents() {
   if (!sim || !sim.events.length) return;
   const ev = sim.events.splice(0); if (phase !== 'battle') return;
@@ -1172,11 +1349,11 @@ function frame(ts) {
     const h0 = sim.hq[0], h1 = sim.hq[1], clinch = sim.duel && h0.alive && h1.alive && Math.hypot(h0.x - h1.x, h0.y - h1.y) - h0.T.r - h1.T.r <= 0.35;
     acc += dt * speed * (clinch ? 2 : 1);
     while (acc >= STEP && !sim.over) { step(sim, STEP); acc -= STEP; }
-    hud(); playEvents();
+    hud(); playEvents(); tutWatch();
     wasGuarding = sim.guarding[0];
     if (sim.over) endTimer = setTimeout(showResult, 900);
   }
-  draw(); requestAnimationFrame(frame);
+  draw(); tutPlace(); requestAnimationFrame(frame);
 }
 
 /* --- 入力 --- */
@@ -1193,9 +1370,9 @@ function unitAt(px, py) {
 /* 動かさずに離した＝クリック。部隊の上なら兵種を表示し、何もない所なら表示を消す（戦闘中は一時停止の切り替え） */
 function clickAt(px, py) {
   const u = unitAt(px, py);
-  if (u) { sel = sel === u ? null : u; return; }
+  if (u) { sel = sel === u ? null : u; tutUnit(u); return; }
   if (sel) { sel = null; return; }
-  if (phase === 'battle' && !sim.over) paused = !paused;
+  if (phase === 'battle' && !sim.over && !tutLock) paused = !paused;
 }
 cv.addEventListener('pointerdown', e => {
   pts.set(e.pointerId, local(e)); cv.setPointerCapture(e.pointerId);
@@ -1228,7 +1405,7 @@ for (const ty of ['pointerup', 'pointercancel']) cv.addEventListener(ty, e => {
   pts.delete(e.pointerId);
   if (pinch) { if (pts.size < 2) pinch = null; pan = null; }
   else if (pan) { if (!pan.moved && ty === 'pointerup') clickAt(pan.px, pan.py); pan = null; }
-  else if (drag) { if (!drag.moved && ty === 'pointerup') clickAt(drag.px, drag.py); }
+  else if (drag) { if (!drag.moved && ty === 'pointerup') clickAt(drag.px, drag.py); else if (drag.moved && !drag.foe) tutEvent('drag', boardRect(st.cx, st.cy, lay.hw, lay.hh)); }
   drag = null;
 });
 cv.addEventListener('wheel', e => { e.preventDefault(); const p = local(e); zoomAt(p.px, p.py, cam.z * Math.exp(-e.deltaY * 0.0015)); setAuto(false); }, { passive: false });
@@ -1243,16 +1420,172 @@ $('guardLbl').addEventListener('click', e => {
 });
 $('soundBtn').onclick = () => { save.sound = !save.sound; persist(); $('soundBtn').setAttribute('aria-checked', save.sound); if (save.sound) se('shot'); };
 $('zoomBtn').onclick = () => setAuto(!save.zoom, true);
-$('picker').addEventListener('click', e => { const b = e.target.closest('.fbtn'); if (!b || phase === 'battle') return; st.form = b.dataset.k; renderForm(); if (phase === 'result') toDeploy(); else rebuild(); });
+$('picker').addEventListener('click', e => { const b = e.target.closest('.fbtn'); if (!b || phase === 'battle') return; st.form = b.dataset.k; renderForm(); if (phase === 'result') toDeploy(); else rebuild(); tutEvent('pick', b.getBoundingClientRect()); });
 $('stages').addEventListener('click', e => { const b = e.target.closest('.chip'); if (b && !b.disabled) loadStage(+b.dataset.i); });
 $('mirrorBtn').onclick = () => { st.mirror = !st.mirror; rebuild(); };
 $('startBtn').onclick = start; $('backBtn').onclick = toDeploy;
-document.querySelectorAll('.speed button[data-sp]').forEach(b => (b.onclick = () => { speed = +b.dataset.sp; document.querySelectorAll('.speed button[data-sp]').forEach(x => x.setAttribute('aria-pressed', x === b)); }));
+function setSpeed(n) { speed = n; document.querySelectorAll('.speed button[data-sp]').forEach(x => x.setAttribute('aria-pressed', +x.dataset.sp === n)); }
+document.querySelectorAll('.speed button[data-sp]').forEach(b => (b.onclick = () => { setSpeed(+b.dataset.sp); if (speed === 2) tutEvent('speed2', b.getBoundingClientRect()); }));
 $('result').addEventListener('click', e => { if (finale && phase === 'result' && !e.target.closest('button')) showThanks(); });
-$('helpBtn').onclick = () => $('help').showModal(); $('helpClose').onclick = () => $('help').close();
+/* 遊び方の兵種の見本を、盤面と同じ描き方（自軍の青・上向き）で描く。色はテーマで変わるので開くたびに描く */
+function drawUnitIcons() {
+  document.querySelectorAll('#help .uicon').forEach(m => {
+    const w = 26, g = m.getContext('2d'); m.width = w * dpr; m.height = w * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, w);
+    drawUnit(g, w / 2, w / 2, 24, m.dataset.t, 0, 1, 0, 'front', 0, -1, false);
+  });
+}
+$('helpBtn').onclick = () => { if (tut === TI.help) tutShow(-1); drawUnitIcons(); $('help').showModal(); }; $('helpClose').onclick = () => $('help').close();
+/* 遊び方：枠の外（背景）を押したら閉じる。枠の内側の余白を押しても閉じないよう、位置で判定する */
+$('help').addEventListener('click', e => {
+  const r = $('help').getBoundingClientRect();
+  if (e.target === $('help') && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) $('help').close();
+});
 new ResizeObserver(() => { fit(); drawMinis(); }).observe($('cvwrap'));
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', readColors);
 new MutationObserver(readColors).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+/* --- クイックガイド（第0陣）：吹き出しで操作を順に案内する。wait のある段は、その操作をすると
+   「ピコン」と赤丸が出て次へ進む。hl＝紫で囲む要素 / at＝吹き出しの位置（mid は盤面の内側、side は盤面の外の横か下、
+   right は対象の右、省略時は対象の上か下） --- */
+const TUT = [
+  { id: 'board', hl: () => cv, at: 'mid', next: true,
+    text: 'このゲームは、陣形がぶつかり合うごく小規模なリアルタイムストラテジーゲームです。<br>先に相手の<b>本陣</b>を落とした側が勝者です。<br>盤面の上が<b>敵陣</b>（赤）、下が<b>自陣</b>（青）です。<br>一番大きなコマが<b>本陣</b>です。' },
+  { id: 'pick', hl: () => $('picker'), wait: 'pick', hint: '陣形を押すと進みます',
+    text: 'まず<b>自軍の陣形</b>を選びます。陣形ごとに動き方と兵種の内訳が変わります。どれか1つ押してください。' },
+  { id: 'drag', hl: () => zoneEl, wait: 'drag', hint: 'ドラッグすると進みます',
+    text: '薄い青の範囲が自陣です。部隊を<b>ドラッグ</b>して初期位置を決めます。「左右反転」で陣形の左右を入れ替えることもできます。' },
+  { id: 'start', hl: () => $('startBtn'), wait: 'start', hint: '開始すると進みます',
+    text: '準備ができたら<b>開始ボタン</b>（もしくはGキー）を押してください。ここから先は自動で戦います。' },
+  { id: 'unit', at: 'side', wait: 'unit', maru: 'big', hint: '部隊を押すと進みます',
+    text: '部隊をクリックすると、<b>兵種と体力</b>が表示されます。味方でも敵でも、どれか1つクリックしてみてください。' },
+  { id: 'speed', hl: () => document.querySelector('.speed button[data-sp="2"]'), wait: 'speed2', maru: 'big', hint: '×2を押すと再開します',
+    text: '戦闘の<b>速度</b>はここで切り替えます（×1〜×8）。<b>×2</b>を押してください。戦闘が再開します。',
+    done() { tutResume(); tutHold(true); const c = raider(); if (c) c.hold = false; }, then: 'raid' },
+  { id: 'guard', hl: () => $('guardLbl'), wait: 'guardOn', hint: 'スイッチを押してください（Fキーでも可）',
+    text: '敵の<b>騎馬</b>が外側を回り込み、本陣を襲っています！スイッチを押して<b>本陣守備</b>に切り替えてください。全軍が引き返して本陣を守ります。',
+    done() { tutResume(); const c = raider(); if (c) c.inv = false; }, then: 'kill' },
+  { id: 'seize', hl: () => $('guardLbl'), wait: 'guardOff', hint: 'スイッチを押してください（Fキーでも可）',
+    text: '騎馬を討ち取りました。もう一度スイッチを押して<b>敵陣制圧</b>に戻してください。全軍が敵の本陣を目指します。',
+    done() { tutResume(); tutHold(false); }, then: 'end' },
+  { id: 'done', hl: () => $('nextBtn'), anchor: () => $('card'), at: 'right',
+    text: 'おつかれさまです。これでチュートリアルは完了です。「次の陣へ」を押すとゲーム本番がスタートします。' },
+  /* 番外（extra）：クイックガイドから第1陣へ進んだときに一度だけ。番号は付けず、「閉じる」で消える */
+  { id: 'help', extra: true, hl: () => $('helpBtn'), next: true, nextLabel: '閉じる',
+    text: '詳しいルールは「<b>遊び方</b>」で確認できます。' }
+];
+/* 自陣の青い範囲（盤面の下側）。要素ではないので、囲みと吹き出しの位置決めに使う矩形だけを返す */
+const zoneEl = { getBoundingClientRect: () => boardRect(FIELD.W / 2, FIELD.H - FIELD.zone / 2, FIELD.W / 2, FIELD.zone / 2), closest: () => null };
+const TI = Object.fromEntries(TUT.map((s, i) => [s.id, i]));
+const raider = () => sim && sim.units.find(u => u.raid);
+/* tutBusy＝赤丸から次の段までの間（重ねて進めない） / tutLock＝ガイドで止めている間は盤面クリックで再開しない /
+   tutWait＝吹き出しを出さずに戦況を待っている間（contact＝接敵 / raid＝騎馬が本陣へ / kill＝騎馬の撃破 / end＝決着） */
+let tut = -1, tutEl = null, tutBusy = false, tutLock = false, tutWait = null, tutTimers = [];
+const tutLater = (f, ms) => tutTimers.push(setTimeout(f, ms));
+function tutStop() { paused = true; tutLock = true; }
+function tutResume() { paused = false; tutLock = false; }
+function tutShow(i) {
+  tutTimers.forEach(clearTimeout); tutTimers = []; tutBusy = false; tutWait = null;
+  tutEl = null; tut = i; const s = TUT[i], box = $('tut');
+  if (!s) { tut = -1; box.hidden = true; $('tutHl').hidden = true; return; }
+  if (s.id === 'guard' && st.guard) setGuard(false, false);   // 先に本陣守備へ切り替えていたら戻しておき、押させる
+  $('tutStep').textContent = s.extra ? 'クイックガイド' : `クイックガイド ${i + 1}/${TUT.filter(x => !x.extra).length}`;
+  $('tutNext').textContent = s.nextLabel || '次へ';
+  $('tutText').innerHTML = s.text;
+  $('tutWait').textContent = s.next ? '' : (s.hint || '');
+  $('tutNext').hidden = !s.next;
+  $('tutWait').hidden = !$('tutWait').textContent; box.querySelector('.trow').hidden = !s.next && !s.hint;
+  if (s.hl) { tutEl = s.hl(); if (tutEl.closest('.panel')) tutEl.scrollIntoView({ block: 'nearest' }); }
+  box.hidden = false; tutPlace();
+  /* 解説する場所から飛び出すように開く */
+  const r = (tutEl || cv).getBoundingClientRect(), bl = parseFloat(box.style.left), bt = parseFloat(box.style.top);   // 拡大の途中でも狂わないよう、置いた位置から測る
+  box.style.transformOrigin = `${Math.round(r.left + r.width / 2 - bl)}px ${Math.round(r.top + r.height / 2 - bt)}px`;
+  box.classList.remove('pop'); void box.offsetWidth; box.classList.add('pop');
+}
+/* 吹き出しを対象の近くに置く。狭い画面では欄の開閉で対象が動くので、毎フレーム置き直す */
+function tutPlace() {
+  const box = $('tut'), hl = $('tutHl'), q = tutEl && tutEl.getBoundingClientRect(), gone = q && !q.width && !q.height;
+  hl.hidden = tut < 0 || box.hidden || !tutEl || gone;   // 吹き出しを消している間は囲みも消す
+  if (gone) return;   // 対象が隠れた（開始を押すと開始ボタンが消える等）ときは、吹き出しをその場に留める
+  if (!hl.hidden) { const o = 6; Object.assign(hl.style, { left: q.left - o + 'px', top: q.top - o + 'px', width: q.width + o * 2 + 'px', height: q.height + o * 2 + 'px' }); }
+  if (tut < 0 || box.hidden) return;
+  const s = TUT[tut], r = (s.anchor ? s.anchor() : tutEl || cv).getBoundingClientRect(), bw = box.offsetWidth, bh = box.offsetHeight, vw = innerWidth, vh = innerHeight, m = 8;
+  let x = r.left + r.width / 2 - bw / 2, y;
+  if (s.at === 'mid') y = r.top + r.height / 2 - bh / 2;
+  else if (s.at === 'side') {   // 盤面に重ねない：右に余白があれば右、なければ盤面の下
+    if (r.right + 12 + bw <= vw - m) { x = r.right + 12; y = r.top; } else y = r.bottom + m;
+  }
+  else if (s.at === 'right') {   // 対象の右。余白がなければ画面の上端
+    if (r.right + 12 + bw <= vw - m) { x = r.right + 12; y = r.top + r.height / 2 - bh / 2; } else y = m;
+  }
+  else y = r.bottom + m + bh <= vh - m ? r.bottom + m : r.top - m - bh >= m ? r.top - m - bh : vh - bh - m;
+  box.style.left = Math.round(Math.min(vw - bw - m, Math.max(m, x))) + 'px'; box.style.top = Math.round(Math.min(vh - bh - m, Math.max(m, y))) + 'px';
+}
+/* 赤の正解マル：手描き風に少しずらして一周より長く引く */
+/* big：小さい的（部隊・×2）には、大きくざっくりした丸（最小半径を広げ、ゆがみと書き終わりのはみ出しを大きく、線も太く） */
+function tutMaru(r, big) {
+  const pad = 8, mn = big ? 48 : 22, rx = Math.max(mn, (r.width / 2 + pad) * 1.18), ry = Math.max(mn * 0.9, (r.height / 2 + pad) * 1.22), cx = rx * 1.15 + 8, cy = ry * 1.15 + 8;
+  const wob = big ? 0.07 : 0.025, over = big ? 0.9 : 0.5, grow = big ? 0.16 : 0.09;
+  let d = '';
+  for (let k = 0; k <= 56; k++) {
+    const t = k / 56, a = -1.9 + t * (Math.PI * 2 + over), f = (0.95 + grow * t) * (1 + wob * Math.sin(a * 2 + 0.7));
+    d += (k ? 'L' : 'M') + (cx + Math.cos(a) * rx * f).toFixed(1) + ' ' + (cy + Math.sin(a) * ry * f).toFixed(1);
+  }
+  const el = document.createElement('div'); el.className = 'tutmaru' + (big ? ' big' : '');
+  el.style.left = Math.round(r.left + r.width / 2 - cx) + 'px'; el.style.top = Math.round(r.top + r.height / 2 - cy) + 'px';
+  el.innerHTML = `<svg width="${Math.ceil(cx * 2)}" height="${Math.ceil(cy * 2)}" aria-hidden="true"><path pathLength="1" d="${d}"/></svg>`;
+  document.body.appendChild(el); setTimeout(() => el.remove(), 1400);
+  se('ping');
+}
+/* 正しい操作をした：赤丸とピコン → 少し見せてから次へ。then のある段は、吹き出しを閉じてその戦況を待つ */
+function tutHit(r, after) {
+  if (tutBusy) return; tutBusy = true; tutMaru(r, TUT[tut].maru === 'big');
+  const s = TUT[tut], i = tut; if (s.done && !after) s.done();
+  tutLater(after || (s.then ? () => { tutShow(-1); tutWait = s.then; } : () => tutShow(i + 1)), 650);
+}
+function tutEvent(name, r) { if (tut >= 0 && TUT[tut].wait === name) tutHit(r); }
+/* 盤面上の範囲（マス単位）を画面座標の矩形にする */
+function boardRect(x, y, hw, hh) {
+  const b = cv.getBoundingClientRect(), k = cell * cam.z, sx = b.left + (x - cam.x) * k + FIELD.W * cell / 2, sy = b.top + (y - cam.y) * k + FIELD.H * cell / 2;
+  return { left: sx - hw * k, top: sy - hh * k, width: hw * 2 * k, height: hh * 2 * k };
+}
+/* 案内より先に開始しても（Gキーなど）、戦闘の段から続ける */
+function tutStarted(r) { if (tut === TI.help) tutShow(-1); if (tut >= 0 && tut <= TI.start) { if (tut < TI.start) tutShow(TI.start); tutHit(r, () => { tutShow(-1); tutWait = 'contact'; }); } }
+/* 戦況の合図：接敵したら止めて部隊の段 / 騎馬が本陣に取り付いたら止めて本陣守備の段 / 騎馬を討ったら止めて敵陣制圧の段 */
+function tutWatch() {
+  if (!tutWait || !sim) return;
+  const c = raider(), h = sim.hq[0];
+  if (tutWait === 'contact' && sim.contact) { tutStop(); tutShow(TI.unit); }
+  else if (tutWait === 'raid' && c && c.alive && Math.hypot(c.x - h.x, c.y - h.y) - c.T.r - h.T.r < 1.5) { tutStop(); tutShow(TI.guard); }
+  else if (tutWait === 'kill' && (!c || !c.alive)) { tutStop(); tutShow(TI.seize); }
+}
+/* 部隊を押したら、表示を3秒見せてから赤丸 */
+function tutUnit(u) {
+  if (tut !== TI.unit || tutBusy) return; tutBusy = true;
+  tutLater(() => { tutBusy = false; tutHit(boardRect(u.x, u.y, u.T.r + 0.3, u.T.r + 0.3)); }, 3000);
+}
+function tutGuard(on) { tutEvent(on ? 'guardOn' : 'guardOff', $('guardLbl').getBoundingClientRect()); }
+/* 敵陣制圧に戻すまでは敵本陣を落とさない（決着でガイドが途切れないように。本陣だけ受ける被害を0にする） */
+function tutHold(on) { if (!sim) return; const h = sim.hq[1]; h.F = on ? Object.assign({}, FORMS[h.F.key], { def: 0 }) : FORMS[h.F.key]; }
+/* 結果：クイックガイドに勝ったら、右に完了の吹き出しを出して「次の陣へ」を囲む */
+function tutResult(win) { tutLock = false; tutShow(stage().tutorial && win && $('nextBtn') ? TI.done : -1); }
+/* 布陣に戻ったら（やり直し・途中で戻る）、開始の段から案内し直す */
+function tutDeploy() { tutLock = false; if (stage().tutorial && (tut < 0 || tut > TI.start)) tutShow(TI.start); }
+$('tutNext').onclick = () => tutShow(TUT[tut] && TUT[tut].extra ? -1 : tut + 1);
+
+/* タイトル画面：開くたび（リロードも）に表示。クリック・Enter・スペースでクイックガイド（第0陣）を始める */
+let titleOn = true;
+function beginFromTitle() {
+  if (!titleOn) return; titleOn = false;
+  const t = $('title'); t.classList.add('out'); audio();   // 効果音はこのクリックで鳴らせるようになる
+  loadStage(0); tutShow(-1);
+  setTimeout(() => { t.hidden = true; tutShow(0); }, 400);   // 消え終わってからガイドの1段目を出す
+}
+$('title').addEventListener('click', beginFromTitle);
+if (matchMedia('(pointer:coarse)').matches) $('titleHint').textContent = 'タップしてはじめる';   // タッチ端末の言い方
+addEventListener('keydown', e => {   // タイトル中は他のキー操作（G で開始・F で切り替え）を止める
+  if (!titleOn) return; e.stopImmediatePropagation();
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); beginFromTitle(); }
+}, true);
 
 function boot(d) {
   d = d || {};
