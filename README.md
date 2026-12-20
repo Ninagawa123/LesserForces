@@ -1,4 +1,4 @@
-<img src="https://github.com/Ninagawa123/LesserForces/blob/main/img/title.png">  
+<img src="https://github.com/Ninagawa123/LesserForces/blob/main/img/title.png" width=600>  
 
 # 寡兵の陣 — Lesser Forces
 
@@ -15,6 +15,8 @@
 3. 「開始」を押すと、戦闘は自動で進みます。敵の本陣を落とせば勝ちです。
 
 詳しいルールは、ゲーム画面右上の「遊び方」にあります。
+
+<img src="https://github.com/Ninagawa123/LesserForces/blob/main/img/game.png" width=600>  
 
 ## ファイル構成
 
