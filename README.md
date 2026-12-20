@@ -1,3 +1,4 @@
+<img src="https://github.com/Ninagawa123/LesserForces/blob/main/img/title.png">  
 # 寡兵の陣 — Lesser Forces
 
 陣形を選んで布陣し、自動戦闘の行方を見守るライトな陣形ストラテジーゲームです。
