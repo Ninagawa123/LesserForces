@@ -46,10 +46,26 @@ button:focus-visible{outline:2px solid var(--ally);outline-offset:2px}
 .chip small{display:block;font-size:10px;color:var(--gold);letter-spacing:.1em;height:14px}
 .chip[aria-current="true"]{border-color:var(--ink);background:var(--ink);color:var(--panel)}
 .chip:disabled{opacity:.4;cursor:not-allowed}
+.chip.scen{white-space:nowrap;padding:2px 8px;font-size:11px;line-height:1.3;align-self:stretch}   /* シナリオ：「シナリオ」「01」の2行のチップ */
+.chip.scen b{margin-left:4px;font-size:9px;color:var(--gold)}
+.review{display:grid;gap:4px;font-size:13px}   /* 戦評 */
+.review .dmgbar{display:flex;height:10px;border:1px solid var(--line)}
+.review .dmgbar i{display:block;height:100%}   /* HUD の .bar と名前を分ける */
+.review .leg{display:flex;flex-wrap:wrap;gap:2px 10px;color:var(--muted);font-size:12px}
+.review .leg b{display:inline-block;width:9px;height:9px;margin-right:3px;vertical-align:-1px}
+.review .key{font-weight:700}
+.hqin{display:flex;gap:16px;margin-top:10px;font-size:15px;font-weight:700}
+.hqin input{width:7em;font-size:16px;padding:4px 6px;margin-left:6px;font-variant-numeric:tabular-nums}
+.hqnote{margin-top:6px;color:var(--muted);min-height:1.2em}
+.plans{display:grid;gap:6px}   /* 軍略の3択 */
+.plans button{text-align:left;border:2px solid var(--ally);background:transparent;color:var(--ink);border-radius:4px;padding:6px 10px;font-size:14px}
+.plans button b{display:block;font-size:15px}
+.plans button:hover{background:color-mix(in srgb,var(--ally) 12%,transparent)}
+.plans button[aria-pressed="true"]{background:var(--ally);color:#fff}   /* 選んだ軍略 */
 .ghost{border:1px solid var(--line);background:transparent;border-radius:3px;padding:4px 12px}
 </style>
 <header class="top">
-  <h1>寡兵の陣 <small class="ver" data-ver>v0.0.2</small><span class="sub">Lesser Forces</span></h1>
+  <h1>寡兵の陣 <small class="ver" data-ver>v0.0.3</small><span class="sub">Lesser Forces</span></h1>
   <nav class="stages" id="stages" aria-label="ステージ"></nav>
   <button class="ghost" id="helpBtn" type="button">遊び方</button>
 </header>
@@ -104,6 +120,7 @@ canvas#cv{display:block;touch-action:none;border:1px solid var(--line);backgroun
 .card .stars{color:var(--gold);letter-spacing:.2em;font-size:18px}
 .card p{margin:0;color:var(--muted);font-size:13px}
 .card p.thanks{font-family:var(--display);font-size:18px;line-height:1.9;color:var(--ink);text-align:center;padding:18px 0 0}
+.card p.thanks .nobr{white-space:nowrap}
 .card p.thanks.sign{font-size:15px;letter-spacing:.12em;padding:4px 0 14px}
 .tbl{display:grid;grid-template-columns:1fr auto;gap:2px 12px;font-variant-numeric:tabular-nums;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:8px 0}
 .tbl b{font-size:18px;text-align:right} .tbl span small{color:var(--muted);display:block;font-size:11px}
@@ -258,6 +275,21 @@ dialog p,dialog ul{margin:0;font-size:13px} dialog ul{padding-left:18px}
 dialog ul.laws li+li{margin-top:6px}
 dialog .uicon{width:26px;height:26px;vertical-align:-8px;margin-right:6px}   /* 兵種の見本：盤面と同じ青い部隊アイコン */
 </style>
+<dialog id="hqPos" aria-labelledby="hqPosH">
+  <form method="dialog" id="hqForm">
+    <h2 id="hqPosH">本陣の位置を数値で指定</h2>
+    <p>盤面の左上が (0, 0)。x は右へ 0〜24、y は下へ 0〜36（自陣は y 22.5〜36）。単位はマス、小数も使えます（小数第4位まで効きます）。<br>陣形が盤面からはみ出す値は、収まる位置に直します。</p>
+    <div class="hqin"><label>x <input id="hqX" type="number" step="any" inputmode="decimal" required></label><label>y <input id="hqY" type="number" step="any" inputmode="decimal" required></label></div>
+    <p id="hqNote" class="hqnote"></p>
+    <div class="row" style="margin-top:10px"><button class="btn sub" type="button" id="hqCancel">キャンセル</button><button class="btn" type="submit" id="hqOk">この位置に置く</button></div>
+  </form>
+</dialog>
+<dialog id="scenPick" aria-labelledby="scenPickH">
+  <h2 id="scenPickH">どの戦から始めますか？</h2>
+  <p>全5ステージの連戦シナリオです。<br>残存兵は次ステージに強化ユニットとして進出します。たどり着いた戦なら、その前の戦を最後にクリアしたときの軍で始められます。</p>
+  <div class="plans" id="scenList" style="margin-top:10px"></div>
+  <div class="row" style="margin-top:10px"><button class="btn sub" id="scenPickClose" type="button">閉じる</button></div>
+</dialog>
 <dialog id="help">
   <h2>遊び方</h2>
   <p>自軍の陣形を選び、盤面下側の自陣にドラッグで初期位置を調整します。<br>「開始」を押すとゲームは自動で進みます。</p>
@@ -288,9 +320,11 @@ dialog .uicon{width:26px;height:26px;vertical-align:-8px;margin-right:6px}   /* 
     <li>画面をクリックすると一時停止します。</li>
     <li>マウス操作で画面の縮小拡大やマップのスクロールができます。</li>
   </ul>
+  <h3>シナリオ_01（5連戦）</h3>
+  <p>勝って生き残った部隊は★を1つ得て、次の戦へ連れて行けます（体力は全回復）。★1つにつき、歩兵・騎馬は体力+12%・攻撃+10%、弓兵は攻撃+10%（最大★5）。戦の合間に「軍略」を3つから1つ選びます。勝っても負けても、その戦の始めからやり直せます。「シナリオ 01」のボタンから、たどり着いた戦を選んで戻ることもできます（その前の戦を最後にクリアしたときの軍で始まります）。最後の戦は大軍です。</p>
   <h3>評価</h3>
   <p>勝利で★、自軍の残存兵力25%以上で★★、45%以上で★★★。</p>
-  <p style="margin-top:14px;color:var(--muted);font-size:12px">寡兵の陣 — Lesser Forces　<span data-ver>v0.0.2</span>　© 2026 Gamifizm</p>
+  <p style="margin-top:14px;color:var(--muted);font-size:12px">寡兵の陣 — Lesser Forces　<span data-ver>v0.0.3</span>　© 2026 Gamifizm</p>
   <div class="row" style="margin-top:10px"><button class="btn" id="helpClose" type="button">閉じる</button></div>
 </dialog>
 
@@ -328,7 +362,7 @@ dialog .uicon{width:26px;height:26px;vertical-align:-8px;margin-right:6px}   /* 
 @keyframes titleout{to{opacity:0}}
 </style>
 <div class="title" id="title" role="button" tabindex="0" aria-label="寡兵の陣 — クリックしてはじめる">
-  <div class="art"><img src="img/title.png" alt="寡兵の陣 — Lesser Forces"><p id="titleHint">クリックしてはじめる</p><span class="tver" data-ver>v0.0.2</span></div>
+  <div class="art"><img src="img/title.png" alt="寡兵の陣 — Lesser Forces"><p id="titleHint">クリックしてはじめる</p><span class="tver" data-ver>v0.0.3</span></div>
 </div>
 <div class="tuthl" id="tutHl" hidden></div>
 <div class="tut" id="tut" role="dialog" aria-label="クイックガイド" aria-live="polite" hidden>
@@ -339,6 +373,33 @@ dialog .uicon{width:26px;height:26px;vertical-align:-8px;margin-right:6px}   /* 
 
 <script>
 /* ===== 戦闘コア（DOM非依存）: 陣形生成・兵種・自動戦闘シミュレーション ===== */
+/* ===== 決定論の土台：どの OS・ブラウザでも、同じ配置なら同じ結果になるように =====
+   JavaScript の距離・三角関数（hypot / sin / cos / atan2）は、最後の桁が環境ごとに違ってよいことになっている。戦闘は小さな差が
+   積み重なって結果が分かれるので、四則演算と平方根（IEEE 754 で結果が1ビットまで決まっている）だけで計算する。誤差は 1e-14 程度 */
+const TAU = 2 * Math.PI, HALF_PI = Math.PI / 2, SQRT3 = Math.sqrt(3), TAN15 = 2 - SQRT3;
+const hyp = (x, y) => Math.sqrt(x * x + y * y);
+/* sin：[-π, π] → [-π/2, π/2] に畳んでからテイラー級数（17次まで） */
+function dsin(a) {
+  a -= TAU * Math.round(a / TAU);
+  if (a > HALF_PI) a = Math.PI - a; else if (a < -HALF_PI) a = -Math.PI - a;
+  const x2 = a * a;
+  return a * (1 - x2 / 6 * (1 - x2 / 20 * (1 - x2 / 42 * (1 - x2 / 72 * (1 - x2 / 110 * (1 - x2 / 156 * (1 - x2 / 210 * (1 - x2 / 272))))))));
+}
+const dcos = a => dsin(a + HALF_PI);
+/* atan（0 ≤ x ≤ 1）：15°より大きければ 30° ずらして小さくし、級数（21次まで）で */
+function datanUnit(x) {
+  let off = 0; if (x > TAN15) { x = (x * SQRT3 - 1) / (x + SQRT3); off = Math.PI / 6; }
+  const x2 = x * x; let s = 0; for (let n = 10; n >= 0; n--) s = 1 / (2 * n + 1) - x2 * s;
+  return off + x * s;
+}
+function datan2(y, x) {
+  const ax = Math.abs(x), ay = Math.abs(y); if (ax === 0 && ay === 0) return 0;
+  let a = ay > ax ? HALF_PI - datanUnit(ax / ay) : datanUnit(ay / ax);
+  if (x < 0) a = Math.PI - a; if (y < 0) a = -a; return a;
+}
+/* 乱数表：整数演算だけの線形合同法（Math.imul で 32bit に収める）。同じシードなら、どこでも同じ数列 */
+function makeRng(seed) { let r = seed >>> 0; return () => { r = (Math.imul(r, 1664525) + 1013904223) >>> 0; return r / 4294967296 - 0.5; }; }
+
 const FIELD = { W: 24, H: 36, S: 1.25, zone: 13.5 };
 
 const TYPES = {
@@ -407,7 +468,7 @@ const GEN = {
     return { p, hq: [0, (Math.min(n, rows) - 1) * 0.85 + 1.15] };
   },
   hoen(n) {
-    const p = [], ring = (m, r, R) => { for (let i = 0; i < m; i++) { const a = -Math.PI / 2 + (i * 2 * Math.PI) / m; p.push([r * Math.cos(a), R + r * Math.sin(a)]); } };
+    const p = [], ring = (m, r, R) => { for (let i = 0; i < m; i++) { const a = -Math.PI / 2 + (i * 2 * Math.PI) / m; p.push([r * dcos(a), R + r * dsin(a)]); } };
     if (n <= 10) { const r = Math.max(1.45, (n * 1.05) / (2 * Math.PI)); ring(n, r, r); return { p, hq: [0, r] }; }
     const r2 = Math.max(2.6, ((n - 8) * 1.05) / (2 * Math.PI)); ring(n - 8, r2, r2); ring(8, 1.5, r2);
     return { p, hq: [0, r2] };
@@ -416,7 +477,7 @@ const GEN = {
     const R = 3.6, per = Math.min(n, 7), p = []; let j = 0, k = 0;
     while (k < n) {
       const c = Math.min(per, n - k), off = j === 0 ? 0 : 1.1 * j + 1.25;
-      for (let i = 0; i < c; i++) { const t = (i - (c - 1) / 2) * (1 / R); p.push([R * Math.sin(t), R * (1 - Math.cos(t)) + off]); }
+      for (let i = 0; i < c; i++) { const t = (i - (c - 1) / 2) * (1 / R); p.push([R * dsin(t), R * (1 - dcos(t)) + off]); }
       k += c; j++;
     }
     return { p, hq: [0, 1.2] };
@@ -538,12 +599,20 @@ function lanchester(pc, ec) {
 /* 段階的に入れた仕組みの切り替え（検証用）。fair=公平な同時解決 / groups=備の役割 / lock=拘束 / morale=士気と敗走 / impact=衝力と縦深 */
 const OPT = { fair: true, groups: true, lock: true, morale: true, impact: true };
 
+/* 古参の★：1つにつき 歩兵・騎馬は体力+12%・攻撃+10%、弓は攻撃+10%（上限5） */
+const VET = { hp: 0.12, atk: 0.10, max: 5, nerve: 0.03, rallyT: 0.15, rallyD: 0.25, rallyM: 3 };   // nerve＝士気の減り方を★1つで約3%軽く / rally＊＝敗走からの立て直し（早さ・敵との距離・戻る士気）
+const vetHp = (type, v) => (type === 'inf' || type === 'cav' ? 1 + VET.hp * v : 1);
+/* 乱数表のシード（全ステージ共通の既定値。ステージに seed を書けばそのステージだけ変えられる）。
+   0 なら配置の揺らぎを入れない（＝今の盤面そのまま）。0 以外ならそのシードで決まった揺らぎが入る。どちらも同じシードなら毎回同じ結果 */
+const BATTLE_SEED = 0;
 function createSim(stage, place, seed) {
-  const units = []; let id = 0, rs = seed || 0;
-  const rnd = () => { rs = (rs * 1664525 + 1013904223) >>> 0; return rs / 4294967296 - 0.5; };
+  if (seed === undefined) seed = stage.seed !== undefined ? stage.seed : BATTLE_SEED;
+  const units = []; let id = 0; const rnd = makeRng(seed);
+  const vets = place.vets ? { inf: [...(place.vets.inf || [])], arc: [...(place.vets.arc || [])], cav: [...(place.vets.cav || [])] } : null;   // 兵種ごとに★の多い順。前の持ち場から割り当てる
   const add = (side, key, list) => list.forEach((s, i) => {
     const T = TYPES[s.type], jx = seed ? rnd() * 0.24 : 0, jy = seed ? rnd() * 0.24 : 0;
-    units.push({ id: id++, side, type: s.type, g: s.g, T, F: FORMS[key], x: s.x + jx, y: s.y + jy, sx: s.x, sy: s.y, hp: T.hp, max: T.hp,
+    const vet = side === 0 && vets && vets[s.type] && vets[s.type].length ? vets[s.type].shift() : 0, hp = T.hp * vetHp(s.type, vet);
+    units.push({ id: id++, side, type: s.type, g: s.g, T, F: FORMS[key], x: s.x + jx, y: s.y + jy, sx: s.x, sy: s.y, hp, max: hp, vet,
       cd: seed ? (rnd() + 0.5) * 0.8 : (i % 4) * 0.2, fx: 0, fy: side === 0 ? -1 : 1, tgt: null, alive: true, run: 0, released: false,
       stuck: 0, slip: 1, free: false, halt: 0, m: 100, rout: false, routT: 0, depth: 0, flash: 0, hitKind: 'front', think: seed ? (rnd() + 0.5) * 0.25 : (i % 5) * 0.05, mvx: 0, mvy: 0 });
   });
@@ -555,7 +624,8 @@ function createSim(stage, place, seed) {
   const hq = [units.find(u => u.side === 0 && u.type === 'hq'), units.find(u => u.side === 1 && u.type === 'hq')];
   for (const u of units) { const d = (u.x - hq[u.side].x) * (u.side === 0 ? 1 : -1); u.slip = (Math.abs(d) < 1e-6 ? 1 : Math.sign(d)) * (u.side === 0 ? 1 : -1); }
   const sim = { units, hq, t: 0, contact: false, contactT: 0, lastHit: 0, counter: [false, false], shots: [], deaths: [], samples: [], over: null, duel: false,
-    init: [0, 1].map(s => units.filter(u => u.side === s && u.type !== 'hq').length), nextSample: 0, pending: [], lead: [null, null], routs: [0, 0], guard: [false, false], guarding: [false, false], events: [] };
+    init: [0, 1].map(s => units.filter(u => u.side === s && u.type !== 'hq').length), nextSample: 0, pending: [],
+    dealt: [0, 1].map(() => ({ front: 0, side: 0, rear: 0, shot: 0, hq: 0 })), /* 戦評：与えた損害（実際に削った体力）の内訳 */ lead: [null, null], routs: [0, 0], guard: [false, false], guarding: [false, false], events: [] };
   sample(sim);
   return sim;
 }
@@ -567,7 +637,7 @@ function strength(sim, side) {
 }
 function sample(sim) { sim.samples.push({ t: sim.t, p: strength(sim, 0), e: strength(sim, 1) }); }
 
-const edge = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) - a.T.r - b.T.r;
+const edge = (a, b) => hyp(a.x - b.x, a.y - b.y) - a.T.r - b.T.r;
 const reach = u => (u.T.range || 0.3);
 /* 切っ先（魚鱗・鋒矢の前2列）はとにかく敵本陣を目指し、目の前で前進を塞ぐ敵だけを攻撃する。それ以外の隊は周囲の敵に当たる */
 const docOf = (sim, u) => (u.g === 'pt' ? 'hq' : u.F.doc === 'hq' ? 'engage' : u.F.doc === 'hold' && sim.counter[u.side] ? 'engage' : u.F.doc);
@@ -577,12 +647,12 @@ const LOCK = 0.9;
 function pickTarget(sim, u, alive) {
   const ehq = sim.hq[1 - u.side], doc = docOf(sim, u);
   let best = null, bd = 1e9, lock = null, ld = 1e9, thr = null, td = 1e9, front = null, fd = 1e9;
-  const hx = ehq.x - u.x, hy = ehq.y - u.y, hl = Math.hypot(hx, hy) || 1;
+  const hx = ehq.x - u.x, hy = ehq.y - u.y, hl = hyp(hx, hy) || 1;
   for (const o of alive) {
     if (o.side === u.side || o.rout) continue;
     const e = edge(u, o);
     if (e < bd) { bd = e; best = o; }
-    if (e < o.F.zoc && e < ld && (u.g !== 'pt' || o === ehq || ((o.x - u.x) * hx + (o.y - u.y) * hy) / (hl * (Math.hypot(o.x - u.x, o.y - u.y) || 1)) > 0.5)) { ld = e; lock = o; }
+    if (e < o.F.zoc && e < ld && (u.g !== 'pt' || o === ehq || ((o.x - u.x) * hx + (o.y - u.y) * hy) / (hl * (hyp(o.x - u.x, o.y - u.y) || 1)) > 0.5)) { ld = e; lock = o; }
     if (o === ehq) continue;
     let d = e; if (u.type === 'cav' && o.type === 'arc') d *= 0.7;
     if ((e < u.F.aggro || (o.tgt === u && e < 4)) && d < td) { td = d; thr = o; }
@@ -597,28 +667,28 @@ function pickTarget(sim, u, alive) {
     const own = sim.hq[u.side]; let intr = null, idist = 1.5;
     if (own.alive) for (const o of alive) if (o.side !== u.side && !o.rout && o !== ehq) { const e = edge(own, o); if (e < idist) { idist = e; intr = o; } }
     if (intr) { u.released = true; return intr; }
-    if (u.released) { if (Math.hypot(best.x - u.sx, best.y - u.sy) > 6) { u.released = false; return null; } return best; }
+    if (u.released) { if (hyp(best.x - u.sx, best.y - u.sy) > 6) { u.released = false; return null; } return best; }
     if (bd < 2) { u.released = true; return best; }
     return null;
   }
   if (doc === 'focus' && OPT.groups) {
     const lead = sim.lead[u.side], T = lead && lead.tgt && lead.tgt.alive && !lead.tgt.rout && lead.tgt !== ehq ? lead.tgt : null;
-    if (T) { let f = null, d0 = 1e9; for (const o of alive) if (o.side !== u.side && !o.rout && o !== ehq && Math.hypot(o.x - T.x, o.y - T.y) < 4.5) { const d = edge(u, o); if (d < d0) { d0 = d; f = o; } } if (f) return f; }
+    if (T) { let f = null, d0 = 1e9; for (const o of alive) if (o.side !== u.side && !o.rout && o !== ehq && hyp(o.x - T.x, o.y - T.y) < 4.5) { const d = edge(u, o); if (d < d0) { d0 = d; f = o; } } if (f) return f; }
   }
   return thr || ehq;
 }
 
 function turnTo(u, tx, ty, max) {
-  const cur = Math.atan2(u.fy, u.fx); let diff = Math.atan2(ty, tx) - cur;
+  const cur = datan2(u.fy, u.fx); let diff = datan2(ty, tx) - cur;
   while (diff > Math.PI) diff -= 2 * Math.PI; while (diff < -Math.PI) diff += 2 * Math.PI;
   const a = cur + Math.max(-max, Math.min(max, diff));
-  u.fx = Math.cos(a); u.fy = Math.sin(a);
+  u.fx = dcos(a); u.fy = dsin(a);
   return u.fx * tx + u.fy * ty;
 }
 
 /* 回り込み：u から標的 t への道を塞いでいる最も手前の味方（2.2マス以内） */
 function blockerOf(u, tx, ty, alive) {
-  const dx = tx - u.x, dy = ty - u.y, l = Math.hypot(dx, dy) || 1e-6; let b = null, bd = 1e9;
+  const dx = tx - u.x, dy = ty - u.y, l = hyp(dx, dy) || 1e-6; let b = null, bd = 1e9;
   for (const o of alive) if (o !== u && o.side === u.side && !o.rout) {
     const vx = o.x - u.x, vy = o.y - u.y, a = (vx * dx + vy * dy) / l, lat = Math.abs(vx * dy - vy * dx) / l;
     if (a > 0 && a < l && a < 2.2 && lat < u.T.r + o.T.r && a < bd) { bd = a; b = o; }
@@ -629,10 +699,10 @@ function blockerOf(u, tx, ty, alive) {
 function freeSlot(u, t, alive) {
   const R = t.T.r + u.T.r + 0.05; let best = null, bc = 8;
   for (let k = 0; k < 12; k++) {
-    const a = k * Math.PI / 6, x = t.x + Math.cos(a) * R, y = t.y + Math.sin(a) * R;
+    const a = k * Math.PI / 6, x = t.x + dcos(a) * R, y = t.y + dsin(a) * R;
     if (x < 0.5 || x > FIELD.W - 0.5 || y < 0.5 || y > FIELD.H - 0.5) continue;
-    let ok = true; for (const o of alive) if (o !== u && o !== t && Math.hypot(o.x - x, o.y - y) < o.T.r + u.T.r * 0.9) { ok = false; break; }
-    const c = Math.hypot(x - u.x, y - u.y); if (ok && c < bc) { bc = c; best = { x, y }; }
+    let ok = true; for (const o of alive) if (o !== u && o !== t && hyp(o.x - x, o.y - y) < o.T.r + u.T.r * 0.9) { ok = false; break; }
+    const c = hyp(x - u.x, y - u.y); if (ok && c < bc) { bc = c; best = { x, y }; }
   }
   return best;
 }
@@ -647,19 +717,19 @@ function depthOf(u, alive) {
   return Math.min(3, n);
 }
 function resist(sim, u) {
-  const hq = sim.hq[u.side], near = hq.alive && Math.hypot(u.x - hq.x, u.y - hq.y) < 6;
-  return u.F.resolve * (near ? (u.F.aura ? 0.6 : 0.8) : 1) / (1 + (OPT.impact ? 0.25 * u.depth : 0));
+  const hq = sim.hq[u.side], near = hq.alive && hyp(u.x - hq.x, u.y - hq.y) < 6;
+  return u.F.resolve * (near ? (u.F.aura ? 0.6 : 0.8) : 1) / (1 + (OPT.impact ? 0.25 * u.depth : 0)) / (1 + VET.nerve * (u.vet || 0));   /* 古参は少しだけ崩れにくい */
 }
 
 /* 攻撃は「予約」して、全員の行動が決まってから同時に解決する（先に動いた側が得をしない） */
 function attack(sim, a, d) {
   a.cd = a.T.cd; a.lastAtk = sim.t;
-  let m = a.T.atk * a.F.atk * (a.T.range ? a.F.arcAtk : 1) * (a.pow || 1), kind = 'front', shock = 0;
+  let m = a.T.atk * a.F.atk * (a.T.range ? a.F.arcAtk : 1) * (a.pow || 1) * (1 + VET.atk * (a.vet || 0)), kind = 'front', shock = 0;
   const hq = sim.hq[a.side];
-  if (a.F.aura && hq.alive && Math.hypot(a.x - hq.x, a.y - hq.y) < 5) m *= 1 + a.F.aura;
+  if (a.F.aura && hq.alive && hyp(a.x - hq.x, a.y - hq.y) < 5) m *= 1 + a.F.aura;
   if (!a.T.range) {
     if (d.type !== 'hq' && !d.F.flankImmune) {
-      const ax = a.x - d.x, ay = a.y - d.y, l = Math.hypot(ax, ay) || 1, c = (ax * d.fx + ay * d.fy) / l;
+      const ax = a.x - d.x, ay = a.y - d.y, l = hyp(ax, ay) || 1, c = (ax * d.fx + ay * d.fy) / l;
       if (c < -0.5) kind = 'rear'; else if (c < 0.5) kind = 'side';
     }
     if (d.rout) kind = 'rear';
@@ -680,13 +750,14 @@ function attack(sim, a, d) {
 }
 function applyHit(sim, h) {
   const d = h.d; if (!d.alive) return;
-  if (!d.inv) d.hp -= h.m; d.flash = 0.14; d.hitKind = h.kind; sim.lastHit = sim.t; if (h.melee) sim.events.push('hit');
+  if (!d.inv) { const k = d.type === 'hq' ? 'hq' : !h.melee ? 'shot' : h.kind === 'side' ? 'side' : h.kind === 'rear' ? 'rear' : 'front'; sim.dealt[h.a.side][k] += Math.min(h.m, Math.max(0, d.hp)); d.hp -= h.m; }
+  d.flash = 0.14; d.hitKind = h.kind; sim.lastHit = sim.t; if (h.melee) sim.events.push('hit');
   if (d.F.doc === 'hold') d.released = true;
   if (h.melee) d.free = true;
   if (OPT.morale && d.type !== 'hq') d.m -= (h.m / d.max * 50 * (h.kind === 'rear' ? 2.2 * d.F.flankTaken : h.kind === 'side' ? 1.6 * d.F.flankTaken : 1) + h.shock) * resist(sim, d);
   if (d.hp <= 0) {
     d.hp = 0; d.alive = false; sim.deaths.push({ x: d.x, y: d.y, side: d.side, t: sim.t }); sim.events.push('kill');
-    for (const o of sim.units) if (o.alive && o.type !== 'hq' && Math.hypot(o.x - d.x, o.y - d.y) < 4) { if (o.side === d.side) o.m -= 10 * resist(sim, o); else o.m = Math.min(100, o.m + 5); }
+    for (const o of sim.units) if (o.alive && o.type !== 'hq' && hyp(o.x - d.x, o.y - d.y) < 4) { if (o.side === d.side) o.m -= 10 * resist(sim, o); else o.m = Math.min(100, o.m + 5); }
     commitReserve(sim, d);
   }
 }
@@ -696,14 +767,14 @@ function commitReserve(sim, d) {
   if (d.F.doc === 'hold' && d.type !== 'hq' && d.type !== 'arc') {
     let ex = 0, ey = 0, n = 0; for (const o of sim.units) if (o.alive && o.side !== d.side && !o.rout) { ex += o.x; ey += o.y; n++; }
     if (n) {
-      ex /= n; ey /= n; const dd = Math.hypot(d.sx - ex, d.sy - ey); let b = null, bd = dd + 0.5;
-      for (const o of sim.units) if (o.alive && o.side === d.side && o !== d && o.F.doc === 'hold' && o.type === 'inf' && !o.released && !o.rout) { const x = Math.hypot(o.sx - ex, o.sy - ey); if (x > bd) { bd = x; b = o; } }
+      ex /= n; ey /= n; const dd = hyp(d.sx - ex, d.sy - ey); let b = null, bd = dd + 0.5;
+      for (const o of sim.units) if (o.alive && o.side === d.side && o !== d && o.F.doc === 'hold' && o.type === 'inf' && !o.released && !o.rout) { const x = hyp(o.sx - ex, o.sy - ey); if (x > bd) { bd = x; b = o; } }
       if (b) { b.sx = d.sx; b.sy = d.sy; }
     }
     return;
   }
   let b = null, bd = 1e9;
-  for (const o of sim.units) if (o.alive && o.side === d.side && o.g === 'rear' && !o.free && !o.rout) { const x = Math.hypot(o.x - d.x, o.y - d.y); if (x < bd) { bd = x; b = o; } }
+  for (const o of sim.units) if (o.alive && o.side === d.side && o.g === 'rear' && !o.free && !o.rout) { const x = hyp(o.x - d.x, o.y - d.y); if (x < bd) { bd = x; b = o; } }
   if (b) b.free = true;
 }
 
@@ -714,7 +785,7 @@ function raidStep(sim, u, dt) {
   const fwd = u.side === 0 ? -1 : 1;
   let tx = h.x, ty = h.y;
   if ((h.y - u.y) * fwd > 1.5) { tx = u.x < FIELD.W / 2 ? 1 : FIELD.W - 1; ty = h.y; }
-  const dx = tx - u.x, dy = ty - u.y, d = Math.hypot(dx, dy) || 1e-6;
+  const dx = tx - u.x, dy = ty - u.y, d = hyp(dx, dy) || 1e-6;
   turnTo(u, dx / d, dy / d, 6 * dt);
   if (edge(u, h) <= reach(u)) { u.tgt = h; if (u.cd <= 0) attack(sim, u, h); return; }
   const sp = u.T.speed * dt; u.mvx = dx / d * sp; u.mvy = dy / d * sp;
@@ -736,7 +807,7 @@ function step(sim, dt) {
     let md = 1e9, pf = 1e9, ef = -1e9;
     for (const a of alive) {
       if (a.side === 0) pf = Math.min(pf, a.y); else ef = Math.max(ef, a.y);
-      if (a.side === 0) for (const b of alive) if (b.side === 1) md = Math.min(md, Math.hypot(a.x - b.x, a.y - b.y));
+      if (a.side === 0) for (const b of alive) if (b.side === 1) md = Math.min(md, hyp(a.x - b.x, a.y - b.y));
     }
     if (md < 7.5 || pf - ef < 2) { sim.contact = true; sim.contactT = sim.lastHit = sim.t; }
   }
@@ -763,10 +834,11 @@ function step(sim, dt) {
     /* --- 敗走中：自陣の奥へ逃げる。敵が離れれば立て直す --- */
     if (u.rout) {
       let near = null, nd = 1e9; for (const o of alive) if (o.side !== u.side && !o.rout) { const e = edge(u, o); if (e < nd) { nd = e; near = o; } }
-      let vx = 0, vy = -fwd; if (near && nd < 5) { const ax = u.x - near.x, ay = u.y - near.y, l = Math.hypot(ax, ay) || 1; vx += 0.6 * ax / l; vy += 0.6 * ay / l; }
-      const l = Math.hypot(vx, vy) || 1, sp = u.T.speed * 1.2 * dt; vx /= l; vy /= l;
+      let vx = 0, vy = -fwd; if (near && nd < 5) { const ax = u.x - near.x, ay = u.y - near.y, l = hyp(ax, ay) || 1; vx += 0.6 * ax / l; vy += 0.6 * ay / l; }
+      const l = hyp(vx, vy) || 1, sp = u.T.speed * 1.2 * dt; vx /= l; vy /= l;
       turnTo(u, vx, vy, 6 * dt); u.mvx = vx * sp; u.mvy = vy * sp; u.tgt = null; u.routT += dt;
-      if (nd > 6 && u.routT > 2.5) { u.rout = false; u.m = 40; u.free = true; }
+      const v = u.vet || 0;   /* 古参は少しだけ早く、敵が少し近くても立て直し、戻る士気も少し高い */
+      if (nd > 6 - VET.rallyD * v && u.routT > 2.5 - VET.rallyT * v) { u.rout = false; u.m = 40 + VET.rallyM * v; u.free = true; }
       else if ((u.side === 0 ? FIELD.H - 0.6 - u.y : u.y - 0.6) <= 0.05) { u.alive = false; u.fled = true; commitReserve(sim, u); }
       continue;
     }
@@ -791,7 +863,7 @@ function step(sim, dt) {
         let t = null, td = 1e9;
         if (!t) for (const o of alive) if (o.side !== u.side && o.type !== 'hq' && !o.rout) { const e = edge(u, o); if ((e < 3 || o.tgt === u) && e < td) { td = e; t = o; } }
         if (!t) t = sim.hq[1 - u.side];
-        const dx = t.x - u.x, dy = t.y - u.y, d = Math.hypot(dx, dy) || 1e-6;
+        const dx = t.x - u.x, dy = t.y - u.y, d = hyp(dx, dy) || 1e-6;
         turnTo(u, dx / d, dy / d, 3 * dt); u.free = true;
         if (edge(u, t) <= 0.3) { if (u.cd <= 0) attack(sim, u, t); }
         else { const sp = Math.min(u.T.speed * dt, d); u.mvx = dx / d * sp; u.mvy = dy / d * sp; }
@@ -803,18 +875,18 @@ function step(sim, dt) {
         const sh = u.aimedBy; let ax = 0, ay = 0, n = 0; for (const o of alive) if (o.side === u.side && o.type !== 'hq' && !o.rout) { ax += o.x; ay += o.y; n++; }
         let mx = u.x - sh.x, my = u.y - sh.y;
         if (n) {
-          ax /= n; ay /= n; const dx = ax - sh.x, dy = ay - sh.y, l = Math.hypot(dx, dy) || 1;
+          ax /= n; ay /= n; const dx = ax - sh.x, dy = ay - sh.y, l = hyp(dx, dy) || 1;
           const px = ax + (dx / l) * 2.5, py = ay + (dy / l) * 2.5;
-          if (Math.hypot(px - u.x, py - u.y) > 0.5) { mx = px - u.x; my = py - u.y; }
+          if (hyp(px - u.x, py - u.y) > 0.5) { mx = px - u.x; my = py - u.y; }
         }
-        const d = Math.hypot(mx, my) || 1, sp = u.T.speed * dt;
+        const d = hyp(mx, my) || 1, sp = u.T.speed * dt;
         u.mvx = (mx / d) * sp; u.mvy = (my / d) * sp; u.free = true;
       }
       if (!u.free) { let near = 1e9; for (const o of alive) if (o.side !== u.side && !o.rout) near = Math.min(near, edge(u, o)); if (near < 6.5) u.free = true; }
       if (!u.free) { if (u.F.doc !== 'hold') { u.mvy = fwd * 1.5 * u.F.speed * dt; u.fx = 0; u.fy = fwd; } continue; }
       let b = null, bd = 0.3;
       for (const o of alive) if (o.side !== u.side) { const d = edge(u, o); if (d <= bd) { bd = d; b = o; } }
-      if (b) { const bx = b.x - u.x, by = b.y - u.y, bl = Math.hypot(bx, by) || 1; turnTo(u, bx / bl, by / bl, 3 * dt); if (u.cd <= 0) attack(sim, u, b); }
+      if (b) { const bx = b.x - u.x, by = b.y - u.y, bl = hyp(bx, by) || 1; turnTo(u, bx / bl, by / bl, 3 * dt); if (u.cd <= 0) attack(sim, u, b); }
       continue;
     }
     if (threats[u.side].length) { u.free = true; u.released = true; }
@@ -847,7 +919,7 @@ function step(sim, dt) {
       u.depth = OPT.impact ? depthOf(u, alive) : 0;
       if (OPT.morale) {
         let E = 0, A = 1, far = true;
-        for (const o of alive) { if (o === u || o.rout) continue; const d = Math.hypot(o.x - u.x, o.y - u.y); if (o.side === u.side) { if (d < 3.5) A++; } else { if (d < 3.5 && o.type !== 'hq') E++; if (d < 6) far = false; } }
+        for (const o of alive) { if (o === u || o.rout) continue; const d = hyp(o.x - u.x, o.y - u.y); if (o.side === u.side) { if (d < 3.5) A++; } else { if (d < 3.5 && o.type !== 'hq') E++; if (d < 6) far = false; } }
         if (E > A) u.m -= 3 * (E - A) * 0.25 * resist(sim, u); else u.m = Math.min(100, u.m + (far ? 6 : 1) * 0.25);
       }
     }
@@ -862,8 +934,8 @@ function step(sim, dt) {
     u.tgt = t;
     let tx, ty, stop;
     if (t) { tx = t.x; ty = t.y; stop = edge(u, t) <= reach(u); }
-    else { tx = u.sx; ty = u.sy; stop = Math.hypot(tx - u.x, ty - u.y) < 0.08; if (stop) { u.fx = 0; u.fy = fwd; } }
-    const dx = tx - u.x, dy = ty - u.y, d = Math.hypot(dx, dy) || 1e-6;
+    else { tx = u.sx; ty = u.sy; stop = hyp(tx - u.x, ty - u.y) < 0.08; if (stop) { u.fx = 0; u.fy = fwd; } }
+    const dx = tx - u.x, dy = ty - u.y, d = hyp(dx, dy) || 1e-6;
     let aim = 1;
     if (t || !stop) aim = turnTo(u, dx / d, dy / d, u.F.turn * dt);
     if (stop) { if (t && u.cd <= 0 && (u.T.range || aim > 0.5)) attack(sim, u, t); continue; }
@@ -878,18 +950,18 @@ function step(sim, dt) {
         u.det = slot ? { t, x: slot.x, y: slot.y } : null;
       }
       if (u.det) {
-        let mx = u.det.x - u.x, my = u.det.y - u.y; const ml = Math.hypot(mx, my) || 1e-6; mx /= ml; my /= ml;
+        let mx = u.det.x - u.x, my = u.det.y - u.y; const ml = hyp(mx, my) || 1e-6; mx /= ml; my /= ml;
         const ob = blockerOf(u, u.det.x, u.det.y, alive);
-        if (ob && Math.hypot(ob.x - u.x, ob.y - u.y) < 1.6) {   // 回る途中の味方は、空いている側へ避けて通る
+        if (ob && hyp(ob.x - u.x, ob.y - u.y) < 1.6) {   // 回る途中の味方は、空いている側へ避けて通る
           const c = mx * (ob.y - u.y) - my * (ob.x - u.x), px = c > 0 ? my : -my, py = c > 0 ? -mx : mx;
-          mx = mx * 0.35 + px; my = my * 0.35 + py; const l = Math.hypot(mx, my); mx /= l; my /= l;
+          mx = mx * 0.35 + px; my = my * 0.35 + py; const l = hyp(mx, my); mx /= l; my /= l;
         }
         vx = mx; vy = my; wx = mx; wy = my;
       }
     }
     if (!u.det && u.stuck > 0.15) {
       let qx = -vy, qy = vx; if (qx * u.slip < 0) { qx = -qx; qy = -qy; }
-      vx = vx * 0.35 + qx; vy = vy * 0.35 + qy; const l = Math.hypot(vx, vy); vx /= l; vy /= l;
+      vx = vx * 0.35 + qx; vy = vy * 0.35 + qy; const l = hyp(vx, vy); vx /= l; vy /= l;
     }
     /* 騎馬は突撃距離（約5マス）に入るまで歩兵と歩調を合わせる。単騎で先行して各個撃破されないため */
     const pace = u.type === 'cav' && OPT.groups && t && !u.charge && edge(u, t) > 5 ? TYPES.inf.speed : u.T.speed;
@@ -903,7 +975,7 @@ function step(sim, dt) {
   for (const h of hits) applyHit(sim, h);
   for (const u of alive) if (u.alive && OPT.morale && !u.rout && !u.raid && u.type !== 'hq' && u.m <= 0) {   // 別働隊は敗走しない
     u.rout = true; u.routT = 0; u.tgt = null; sim.routs[u.side]++; sim.events.push('rout');
-    for (const o of alive) if (o.alive && o !== u && o.side === u.side && o.type !== 'hq' && !o.rout && Math.hypot(o.x - u.x, o.y - u.y) < 4) o.m -= 6 * resist(sim, o);
+    for (const o of alive) if (o.alive && o !== u && o.side === u.side && o.type !== 'hq' && !o.rout && hyp(o.x - u.x, o.y - u.y) < 4) o.m -= 6 * resist(sim, o);
     commitReserve(sim, u);
   }
   const live = alive.filter(u => u.alive);
@@ -921,7 +993,7 @@ function step(sim, dt) {
   }
   for (const u of live) {
     u.x = Math.min(FIELD.W - 0.5, Math.max(0.5, u.x)); u.y = Math.min(FIELD.H - 0.5, Math.max(0.5, u.y));
-    u.run += Math.hypot(u.x - u.px, u.y - u.py);
+    u.run += hyp(u.x - u.px, u.y - u.py);
     if (u.ws) { const prog = (u.x - u.px) * u.wx + (u.y - u.py) * u.wy; u.stuck = prog < 0.3 * u.ws ? u.stuck + dt : Math.max(0, u.stuck - dt * 2); }
     else u.stuck = 0;
   }
@@ -978,17 +1050,60 @@ const STAGES = [
     hint: '方円に側背の弱点はなく、押しても破れない。' }
 ];
 
-if (typeof module !== 'undefined') module.exports = { armyCounts, totalOf, MIX, OPT, FIELD, TYPES, FORMS, GEN, STAGES, layoutFormation, clampPlace, placeArmy, createSim, step, tally, forceValue, lanchester, strength };
+/* ===== シナリオ：連戦。勝って生き残った部隊は★を1つ得て次の戦へ（体力は全回復）。戦の合間に軍略を1つ選ぶ。
+   負けたらその戦の始めからやり直せる。army＝[{ type, vet }]（本陣は含めない） ===== */
+const PLANS = {
+  inf3: { name: '歩兵を補充', text: '歩兵 +3', add: { inf: 3 } },
+  inf4: { name: '歩兵を大補充', text: '歩兵 +4', add: { inf: 4 } },
+  cav1: { name: '騎馬を補充', text: '騎馬 +1', add: { cav: 1 } },
+  cav2: { name: '騎馬を大補充', text: '騎馬 +2', add: { cav: 2 } },
+  arc2: { name: '弓兵を補充', text: '弓兵 +2', add: { arc: 2 } },
+  drill2: { name: '鍛錬', text: '★の少ない 2部隊に ★+1', drill: 2 },
+  drill3: { name: '猛鍛錬', text: '★の少ない 3部隊に ★+1', drill: 3 }
+};
+const SCENARIOS = [{
+  id: 'S1', name: 'シナリオ_01', player: 10,
+  battles: [
+    { name: '国境の小競り合い', sub: '最初の一戦。生き残った部隊が次の戦の古参になる',
+      enemy: { form: 'gyorin', n: 10, cx: 12, cy: 8 }, plans: ['inf3', 'cav1', 'drill2'],
+      hint: '兵力は互角。勝つだけでなく、損害を抑えるほど次が楽になる。' },
+    { name: '谷あいの鶴翼', sub: '左右の翼が包みに来る',
+      enemy: { form: 'kakuyoku', n: 13, cx: 12, cy: 8 }, plans: ['arc2', 'cav1', 'drill2'],
+      hint: '翼の先は一列で薄い。中央に入れば包まれる。' },
+    { name: '弓の丘', sub: '斜めに並んだ弓の陣',
+      enemy: { form: 'gankou', n: 15, cx: 12, cy: 8 }, plans: ['inf3', 'arc2', 'drill2'],
+      hint: '射られ続ければ削られる。弓の守りは薄い。早く間合いを詰められるか。' },
+    { name: '槍の関', sub: '関を塞ぐ密集方陣',
+      enemy: { form: 'phalanx', n: 19, cx: 12, cy: 8 }, plans: ['inf4', 'cav2', 'drill3'],
+      hint: '正面は鉄壁、横腹は脆い。古参を失えば最後の戦が苦しくなる。' },
+    { name: '大軍', sub: '最後の戦。数倍の大軍が角を広げて迫る',
+      enemy: { form: 'bullhorns', n: 32, cx: 12, cy: 8 }, last: true,   // ラスボス：自軍のおよそ2倍以上の大軍（総当たりで、よく育てた軍なら配置の1〜3割が勝てる強さ）
+      hint: '数では勝てない。古参の強さと陣形で、本陣への一点を狙う。' }
+  ]
+}];
+const armyOf = c => ['inf', 'arc', 'cav'].flatMap(k => Array.from({ length: c[k] || 0 }, () => ({ type: k, vet: 0 })));
+const countsOf = army => { const c = { inf: 0, arc: 0, cav: 0 }; for (const u of army) c[u.type]++; return c; };
+const vetsOf = army => { const v = { inf: [], arc: [], cav: [] }; for (const u of army) v[u.type].push(u.vet); for (const k in v) v[k].sort((a, b) => b - a); return v; };
+/* 勝った戦の生き残り（盤面から逃げ去った部隊は戻らない）。★+1 */
+function survivors(sim) { return sim.units.filter(u => u.side === 0 && u.type !== 'hq' && u.alive).map(u => ({ type: u.type, vet: Math.min(VET.max, (u.vet || 0) + 1) })); }
+function applyPlan(army, key) {
+  const P = PLANS[key], a = army.map(u => ({ ...u }));
+  if (P.add) a.push(...armyOf(P.add));
+  if (P.drill) [...a].sort((x, y) => x.vet - y.vet).filter(u => u.vet < VET.max).slice(0, P.drill).forEach(u => u.vet++);
+  return a;
+}
+
+if (typeof module !== 'undefined') module.exports = { makeRng, hyp, dsin, dcos, datan2, VET, PLANS, SCENARIOS, armyOf, countsOf, vetsOf, survivors, applyPlan, armyCounts, totalOf, MIX, OPT, FIELD, TYPES, FORMS, GEN, STAGES, layoutFormation, clampPlace, placeArmy, createSim, step, tally, forceValue, lanchester, strength };
 
 </script>
 <script>
 /* ===== 画面：布陣・描画・結果表示 ===== */
 const $ = id => document.getElementById(id);
-const VERSION = '0.0.2';
+const VERSION = '0.0.3';
 document.querySelectorAll('[data-ver]').forEach(e => (e.textContent = 'v' + VERSION));   // 版の表記（見出し・遊び方・タイトル）はここだけで決める
-const KEY = 'kahei-no-jin-v1';
+const KEY = 'kahei-no-jin-v3', OLD_KEY = 'kahei-no-jin-v1';   // 0.0.3 は別の保存先。初回だけ 0.0.2 の記録を引き継ぐ
 let save = { stars: [], zoom: true, sound: true };
-try { save = Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+try { save = Object.assign(save, JSON.parse(localStorage.getItem(KEY) || localStorage.getItem(OLD_KEY) || '{}')); } catch (e) {}
 if (!save.order2) { const a = save.stars[3], b = save.stars[4]; save.stars[3] = b || 0; save.stars[4] = a || 0; save.order2 = true; }   // 第4陣と第5陣を入れ替えたので、クリア記録も入れ替える
 if (!save.order3) { const a = save.stars[2], b = save.stars[3]; save.stars[2] = b || 0; save.stars[3] = a || 0; save.order3 = true; }   // 第3陣と第4陣を入れ替えたので、クリア記録も入れ替える
 if (!save.order4) { const a = save.stars[3], b = save.stars[4]; save.stars[3] = b || 0; save.stars[4] = a || 0; save.order4 = true; }   // 第4陣と第5陣を再度入れ替えた分
@@ -997,15 +1112,18 @@ if (!save.order6) { save.stars.unshift(0); save.order6 = true; }   // 先頭に�
 save.zoom = true; save.sound = true;   // 効果音と自動ズームは、開くたびにオンから始める
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
 
-const st = { stage: save.stars.some(n => n > 0) ? 1 : 0, form: 'gyorin', cx: 12, cy: 29, mirror: false, guard: false };   // 記録がまったくない初回だけ指南から始める
+const st = { stage: save.stars.some(n => n > 0) ? 1 : 0, scen: null, form: 'gyorin', cx: 12, cy: 29, mirror: false, guard: false };   // 記録がまったくない初回だけ指南から始める
 let phase = 'deploy', sim = null, lay = null, speed = 4, acc = 0, last = 0, cell = 16, dpr = 1, col = {}, drag = null, endTimer = 0;
 let paused = false, wasGuarding = false, holdUntil = 0, sel = null; const cam = { x: FIELD.W / 2, y: FIELD.H / 2, z: 1 }, ZMAX_AUTO = 3.2, ZMAX = 6;
 const STEP = 1 / 30, cv = $('cv'), ctx = cv.getContext('2d');
 const playable = ['gyorin', 'houshi', 'kouyaku', 'chouda', 'kakuyoku', 'gankou', 'engetsu', 'hoen'];   // アイコンの並び順（上段：突破・受け・機動、下段：包囲・射撃・守り）
-const stage = () => STAGES[st.stage];
+/* シナリオ：st.scen が数（SCENARIOS の番号）のとき連戦中。run＝{ s, i：何戦目, army：その戦の始めの軍（第1戦は null） } を保存して続きから遊べる */
+const scen = () => st.scen != null;
+const scenStage = () => { const S = SCENARIOS[st.scen], b = S.battles[save.run.i]; return Object.assign({ player: S.player }, b); };
+const stage = () => (scen() ? scenStage() : STAGES[st.stage]);
 const countText = c => ['inf', 'arc', 'cav'].filter(k => c[k]).map(k => `${TYPES[k].name} ${c[k]}`).join('・');
 const total = c => (c.inf || 0) + (c.arc || 0) + (c.cav || 0);
-const pCounts = k => armyCounts(k || st.form, stage().player), eCounts = () => armyCounts(stage().enemy.form, stage().enemy.n);   // 兵種の内訳は陣形で決まる
+const pCounts = k => (scen() && save.run.army ? countsOf(save.run.army) : armyCounts(k || st.form, stage().player)), eCounts = () => armyCounts(stage().enemy.form, stage().enemy.n);   // 兵種の内訳は陣形で決まる
 
 function readColors() {
   const cs = getComputedStyle(document.documentElement);
@@ -1059,7 +1177,7 @@ function draw() {
   if (sel && (!sel.alive || !sim || !sim.units.includes(sel))) sel = null;
   if (sel) {   // クリックした部隊の兵種と体力を、部隊の上に表示
     const z = cam.z, sx = (sel.x - cam.x) * c * z + W / 2, sy = (sel.y - cam.y) * c * z + H / 2, r = (sel.T.r + 0.25) * c * z;
-    const color = sel.side === 0 ? col.ally : col.foe, msg = `${sel.T.name}${ROLE[sel.g] ? '・' + ROLE[sel.g] : ''} ${Math.ceil(sel.hp / sel.max * 100)}%` + (sel.rout ? '（敗走中）' : '');
+    const color = sel.side === 0 ? col.ally : col.foe, msg = sel.type === 'hq' && sel.side === 0 && phase === 'deploy' ? `本陣 (${fmtPos(sel.x)}, ${fmtPos(sel.y)})・ダブルクリックで指定` : `${sel.T.name}${ROLE[sel.g] ? '・' + ROLE[sel.g] : ''}${sel.vet ? ' ★' + sel.vet : ''} ${Math.ceil(sel.hp / sel.max * 100)}%` + (sel.rout ? '（敗走中）' : '');
     g.strokeStyle = col.ink; g.lineWidth = 1.5; g.setLineDash([3, 3]); g.strokeRect(sx - r, sy - r, r * 2, r * 2); g.setLineDash([]);
     g.font = `700 12px ${getComputedStyle(document.body).fontFamily}`; g.textBaseline = 'middle'; g.textAlign = 'center';
     const tw = g.measureText(msg).width + 14, bx = Math.min(W - tw - 2, Math.max(2, sx - tw / 2)), by = sy - r - 24 < 2 ? sy + r + 4 : sy - r - 24;
@@ -1077,6 +1195,7 @@ function drawWorld(g, c) {
   }
   g.globalAlpha = 1;
   for (const pass of [1, 0]) for (const u of sim.units) if (u.alive && (u.type === 'hq') === !!pass) drawUnit(g, u.x * c, u.y * c, c, u.type, u.side, u.hp / u.max, u.flash, u.hitKind, u.fx, u.fy, u.rout);
+  for (const u of sim.units) if (u.alive && u.vet) drawVet(g, u.x * c, (u.y - u.T.r - 0.12) * c, c, u.vet, u.rout, u.T.r * 2.3 * c);
   for (const s of sim.shots) {
     const a = 1 - (sim.t - s.t) / 0.3; if (a <= 0) continue;
     g.globalAlpha = a * 0.8; g.strokeStyle = s.side === 0 ? col.ally : col.foe; g.lineWidth = 1;
@@ -1085,6 +1204,17 @@ function drawWorld(g, c) {
   g.globalAlpha = 1;
 }
 
+/* 古参の★：部隊の上に小さな黄色い星を★の数だけ並べる。並びが部隊の幅（w）に収まるよう、★が多いほど小さくして隣と重ねない */
+function drawVet(g, x, y, c, n, faint, w) {
+  const r = Math.max(1.8, Math.min(c * 0.2, w / (n * 2.05))), gap = r * 2.05, x0 = x - (n - 1) * gap / 2;
+  g.globalAlpha = faint ? 0.45 : 1; g.fillStyle = '#f5c518'; g.strokeStyle = 'rgba(0,0,0,.55)'; g.lineWidth = Math.max(0.6, c * 0.03);
+  for (let k = 0; k < n; k++) {
+    const cx = x0 + k * gap; g.beginPath();
+    for (let j = 0; j < 10; j++) { const a = -Math.PI / 2 + j * Math.PI / 5, rr = j % 2 ? r * 0.45 : r; g.lineTo(cx + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+    g.closePath(); g.fill(); g.stroke();
+  }
+  g.globalAlpha = 1;
+}
 function drawMinis() {
   document.querySelectorAll('.fbtn canvas').forEach(m => {
     const k = m.dataset.k, l = layoutFormation(k, pCounts(k)), g = m.getContext('2d'), w = 56, h = 44;
@@ -1108,7 +1238,8 @@ function fit() {
 function rebuild() {
   lay = layoutFormation(st.form, pCounts());
   const c = clampPlace(0, lay, st.cx, st.cy); st.cx = c.cx; st.cy = c.cy;
-  sim = createSim(stage(), st); sim.guard[0] = st.guard; sel = null; hud();
+  const place = scen() ? Object.assign({}, st, { fix: pCounts(), vets: save.run.army ? vetsOf(save.run.army) : null }) : st;   // シナリオ：生き残りの軍と★で布陣
+  sim = createSim(stage(), place); sim.guard[0] = st.guard; sel = null; hud();
 }
 function setPhase(p) {
   phase = p; $('deployCtl').hidden = p !== 'deploy'; $('battleCtl').hidden = p === 'deploy';
@@ -1128,21 +1259,23 @@ function toDeploy() {
   fanStop(); clearTimeout(endTimer); finale = false; resetGuard(); paused = false; resetCam(); setPhase('deploy'); rebuild(); tutDeploy(); }
 function renderStage() {
   const s = stage(), e = FORMS[s.enemy.form];
-  $('stName').innerHTML = `<small>第${st.stage}陣 ／ ${s.tutorial ? '指南' : '全' + (STAGES.length - 1) + '陣'}</small>${s.name}<small>${s.sub}</small>`;
+  $('stName').innerHTML = scen() ? `<small>${SCENARIOS[st.scen].name} ／ 第${save.run.i + 1}戦（全${SCENARIOS[st.scen].battles.length}戦）</small>${s.name}<small>${s.sub}</small>`
+    : `<small>第${st.stage}陣 ／ ${s.tutorial ? '指南' : '全' + (STAGES.length - 1) + '陣'}</small>${s.name}<small>${s.sub}</small>`;
   $('stHint').textContent = s.hint;
   $('eName').textContent = e.name; $('eOrigin').textContent = e.read + '・' + e.origin; $('eTrait').textContent = e.trait;
   $('eForce').textContent = `兵力 ${stage().enemy.n}：${total(eCounts())}部隊（${countText(eCounts())}）`;
   $('stages').innerHTML = STAGES.map((x, i) => {
     const n = save.stars[i] || 0, open = i <= 1 || (save.stars[i - 1] || 0) > 0;   // 指南と第1陣は最初から選べる
-    return `<button class="chip" type="button" data-i="${i}" ${open ? '' : 'disabled'} aria-current="${i === st.stage}" title="${x.name}">${i}<small>${'★'.repeat(n)}</small></button>`;
-  }).join('');
+    return `<button class="chip" type="button" data-i="${i}" ${open ? '' : 'disabled'} aria-current="${!scen() && i === st.stage}" title="${x.name}">${i}<small>${'★'.repeat(n)}</small></button>`;
+  }).join('') + SCENARIOS.map((x, k) => `<button class="chip scen" type="button" data-s="${k}" aria-current="${st.scen === k}" title="${x.name}（${x.battles.length}連戦）${save.scenClear && save.scenClear[x.id] ? '・踏破' : ''}">${x.name.replace('_', '<br>')}${save.scenClear && save.scenClear[x.id] ? '<b>踏破</b>' : ''}</button>`).join('');   // 「シナリオ」「01」の2行
   $('picker').innerHTML = playable.map(k => `<button class="fbtn" type="button" data-k="${k}" aria-pressed="${k === st.form}" title="${FORMS[k].read}"><canvas data-k="${k}"></canvas><span>${FORMS[k].name}</span></button>`).join('');
   drawMinis(); renderForm();
 }
 function renderForm() {
   const f = FORMS[st.form];
   $('pName').textContent = f.name; $('pRead').textContent = f.read; $('pTrait').textContent = f.trait; $('pDesc').textContent = f.desc;
-  $('pForce').textContent = `兵力 ${stage().player}：${total(pCounts())}部隊（${countText(pCounts())}）`;
+  const pc = pCounts(), vt = scen() && save.run.army ? save.run.army.filter(u => u.vet).length : 0;
+  $('pForce').textContent = scen() && save.run.army ? `生き残りの軍：${total(pc)}部隊（${countText(pc)}）${vt ? '・★古参 ' + vt + '部隊' : ''}` : `兵力 ${stage().player}：${total(pc)}部隊（${countText(pc)}）`;
   const L = lanchester(pCounts(), eCounts()), who = L.winner ? '敵軍' : '自軍', num = x => String(+x.toFixed(2));
   $('law').innerHTML = `近接（歩兵・騎馬）は第一法則、弓兵は第二法則で計算。<br>戦力は 自軍 近接 <b>${num(L.parts[0].m)}</b>・弓 <b>${num(L.parts[0].a)}</b> 対 敵軍 近接 <b>${num(L.parts[1].m)}</b>・弓 <b>${num(L.parts[1].a)}</b>。` +
     (L.rate < 0.02 ? '正面からの消耗戦なら共倒れの予想。' : `正面からの消耗戦なら、${who}が戦力の <b>${Math.round(L.rate * 100)}%</b> を残して勝つ予想。`);
@@ -1150,9 +1283,52 @@ function renderForm() {
 }
 function loadStage(i) {
   fanStop();
-  const wasTut = stage().tutorial; st.stage = i; st.cx = 12; st.cy = 29; st.mirror = false;
+  const wasTut = stage().tutorial; st.scen = null; st.stage = i; st.cx = 12; st.cy = 29; st.mirror = false;
   if (stage().tutorial) setSpeed(1); else if (wasTut) setSpeed(4);   // クイックガイドだけ×1で見せ、抜けたら既定の×4に戻す
   tutShow(stage().tutorial ? 0 : wasTut && i === 1 ? TI.help : -1); renderStage(); toDeploy();   // ガイドを終えて第1陣へ：「遊び方」を案内
+}
+
+/* 本陣の座標指定：本陣が (x, y) に来るよう陣形の中心をずらす。左右反転も考える。はみ出す値は rebuild が収める */
+/* 座標の表示：小数第4位まで（末尾の0は省く）。戦闘は 0.01 マスの違いでも結果が変わりうるので、丸めすぎない */
+const fmtPos = v => String(+v.toFixed(4));
+function hqSlot() { const h = lay.slots[lay.slots.length - 1]; return { x: h.x * (st.mirror ? -1 : 1), y: h.y }; }
+function openHqPos() {
+  const h = sim.hq[0]; $('hqX').value = fmtPos(h.x); $('hqY').value = fmtPos(h.y); $('hqNote').textContent = '';
+  $('hqPos').showModal(); $('hqX').select();
+}
+$('hqForm').addEventListener('submit', e => {
+  const x = parseFloat($('hqX').value), y = parseFloat($('hqY').value);
+  if (!isFinite(x) || !isFinite(y)) { e.preventDefault(); $('hqNote').textContent = '数値を入れてください。'; return; }
+  const o = hqSlot(); st.cx = x - o.x; st.cy = y - o.y; rebuild();
+  const h = sim.hq[0], moved = Math.abs(h.x - x) > 1e-9 || Math.abs(h.y - y) > 1e-9;
+  sel = h; if (moved) { e.preventDefault(); $('hqX').value = fmtPos(h.x); $('hqY').value = fmtPos(h.y); $('hqNote').textContent = `盤面に収まるよう (${fmtPos(h.x)}, ${fmtPos(h.y)}) に置きました。`; }
+});
+$('hqCancel').onclick = () => $('hqPos').close();
+
+/* シナリオのボタン：いつも解説と戦の一覧を出す（初めてなら第1戦だけ）。たどり着いた戦から選んで始める */
+function openScen(k) {
+  const r = save.run && save.run.s === k && save.run.hist ? save.run.hist : [null], S = SCENARIOS[k];
+  $('scenList').innerHTML = S.battles.map((b, i) => {
+    if (i >= r.length || (i && !r[i])) return '';   // 記録のない戦（古い保存の途中など）は出さない
+    const a = r[i], info = a ? `${a.length}部隊・★合計 ${a.reduce((t, u) => t + u.vet, 0)}` : '最初の軍';
+    return `<button type="button" data-go="${i}"><b>第${i + 1}戦 ${b.name}${st.scen === k && save.run.i === i ? '（いまここ）' : ''}</b>${info}</button>`;
+  }).join('');
+  $('scenList').querySelectorAll('[data-go]').forEach(x => (x.onclick = () => { $('scenPick').close(); const i = +x.dataset.go; if (save.run && save.run.s === k && save.run.hist) { Object.assign(save.run, { i, army: save.run.hist[i] }); persist(); } loadScen(k); }));
+  $('scenPick').showModal();
+}
+$('scenPickClose').onclick = () => $('scenPick').close();
+$('scenPick').addEventListener('click', e => { const r = $('scenPick').getBoundingClientRect(); if (e.target === $('scenPick') && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) $('scenPick').close(); });
+
+/* シナリオを開く。続きがあれば続きから（別のシナリオに移ったら最初から）。fresh＝第1戦から（記録は残す） */
+function loadScen(k, fresh) {
+  fanStop();
+  const wasTut = stage().tutorial;
+  if (!save.run || save.run.s !== k) { save.run = { s: k, i: 0, army: null, hist: [null] }; persist(); }
+  else if (fresh) { Object.assign(save.run, { i: 0, army: null }); if (save.run.hist) save.run.hist[0] = null; persist(); }   // 最初から：第1戦に戻すだけ。たどり着いた戦の記録（hist）は消さない
+  if (!save.run.hist) { save.run.hist = []; save.run.hist[save.run.i] = save.run.army; }   // hist[i]＝第i+1戦を始めたときの軍（たどり着いた戦だけ）
+  st.scen = k; st.cx = 12; st.cy = 29; st.mirror = false;
+  if (wasTut) setSpeed(4);
+  tutShow(-1); renderStage(); toDeploy();
 }
 
 function hud() {
@@ -1171,21 +1347,56 @@ function starsFor(r, win) { return !win ? 0 : r.player.remain >= 0.45 ? 3 : r.pl
 let finale = false;
 function showThanks() {
   finale = false;
-  $('card').innerHTML = `<p class="thanks">テスト版はここまでです。<br>ご試遊ありがとうございました。<br>次のバージョンもお楽しみに！</p><p class="thanks sign">Gamifizm</p>
-    <div class="row"><button class="btn sub" id="retryBtn" type="button">布陣に戻る</button></div>`;
+  if (scen()) {   /* シナリオ踏破：NEXT でおめでとうの表示へ */
+    $('card').innerHTML = `<p class="thanks">歴史的勝利！<br>プレイありがとうございました。<br>次のバージョンをお楽しみに！</p><p class="thanks sign">Gamifizm</p>
+    <div class="row"><button class="btn sub" id="retryBtn" type="button">この戦をやり直す</button><button class="btn" id="againBtn" type="button">最初からもう一度</button></div>`;
+    $('retryBtn').onclick = toDeploy;
+    $('againBtn').onclick = () => loadScen(st.scen, true);
+    if (audio()) try { fanfare(); } catch (e) {}
+    return;
+  }
+  $('card').innerHTML = `<p class="thanks">攻略おめでとうございます！<br>つぎは5連戦の<wbr><span class="nobr">シナリオモードにチャレンジ！</span></p><p class="thanks sign">Gamifizm</p>
+    <div class="row"><button class="btn sub" id="retryBtn" type="button">布陣に戻る</button><button class="btn" id="toScenBtn" type="button">シナリオ 01 へ</button></div>`;
   $('retryBtn').onclick = toDeploy;
+  $('toScenBtn').onclick = () => openScen(0);   // 解説と戦の一覧を開く（閉じればこの画面のまま）
   if (audio()) try { fanfare(); } catch (e) {}   // 全陣突破：お礼の表示とともにファンファーレ「勝鬨」
 }
+/* 戦評：与えた損害の内訳（正面・側面・背面・射撃）と、勝因・敗因の1行 */
+function review(sim, win, r) {
+  const me = sim.dealt[0], foe = sim.dealt[1], sum = d => d.front + d.side + d.rear + d.shot, A = Math.max(1e-6, sum(me)), B = Math.max(1e-6, sum(foe));
+  const parts = [['正面', me.front, col.ally], ['側面', me.side, col.gold], ['背面', me.rear, col.foe], ['射撃', me.shot, col.muted]], pct = x => Math.round(100 * x / A);
+  let key;
+  if (win) key = (me.side + me.rear) / A >= 0.4 ? '側背からの攻撃が決め手。包んだ側が勝つ。'
+    : me.shot / A >= 0.35 ? '弓の射撃で削り切った。'
+    : r.enemy.remain >= 0.5 ? '敵の兵が残るうちに本陣を突いた。一点突破。'
+    : sim.routs[1] >= Math.max(2, r.enemy.n / 3) ? '敵の敗走が連鎖して崩れた。'
+    : '正面の押し合いを制した。';
+  else key = (foe.side + foe.rear) / B >= 0.4 ? '側背を突かれたのが敗因。正面以外を守れる形を。'
+    : foe.shot / B >= 0.35 ? '射撃で削られ続けた。間合いを早く詰めたい。'
+    : r.player.remain >= 0.5 ? '兵を残したまま本陣を突かれた。守りの薄い側はどこか。'
+    : sim.routs[0] >= Math.max(2, r.player.n / 3) ? '味方の敗走が連鎖した。士気の支えを。'
+    : '正面の押し合いで力負けした。';
+  return `<div class="review"><span class="key">戦評：${key}</span>
+    <div class="dmgbar" aria-hidden="true">${parts.map(([, v, c]) => (v > 0 ? `<i style="width:${100 * v / A}%;background:${c}"></i>` : '')).join('')}</div>
+    <div class="leg">与えた損害　${parts.map(([n, v, c]) => `<span><b style="background:${c}"></b>${n} ${pct(v)}%</span>`).join('')}</div>
+    <div class="leg">敵を敗走させた ${sim.routs[1]} 回・味方の敗走 ${sim.routs[0]} 回</div></div>`;
+}
 function showResult() {
-  const r = tally(sim), win = sim.over.win, n = starsFor(r, win), s = stage();
+  const r = tally(sim), win = sim.over.win, n = starsFor(r, win), s = stage(), sc = scen();
   se(win ? 'win' : 'lose');
-  if (n > (save.stars[st.stage] || 0)) { save.stars[st.stage] = n; persist(); }
-  const L = lanchester(pCounts(), eCounts()), lastStage = st.stage === STAGES.length - 1;
+  if (!sc && n > (save.stars[st.stage] || 0)) { save.stars[st.stage] = n; persist(); }
+  const L = lanchester(pCounts(), eCounts()), lastStage = !sc && st.stage === STAGES.length - 1;
   const ratio = r.enemy.pts / Math.max(1, r.player.pts);
+  const sv = sc && win ? survivors(sim) : null, S = sc ? SCENARIOS[st.scen] : null, cleared = sc && win && s.last;
+  const head = cleared ? `<h2 class="win">${S.name} 踏破</h2>` : `<h2 class="${win ? 'win' : 'lose'}">${win ? '勝利' : '敗北'}</h2>`;
   $('card').innerHTML = `
-    <h2 class="${win ? 'win' : 'lose'}">${win ? '勝利' : '敗北'}</h2>
-    <div class="stars" aria-label="評価 ${n} / 3">${'★'.repeat(n)}${'☆'.repeat(3 - n)}</div>
+    ${head}
+    ${sc ? '' : `<div class="stars" aria-label="評価 ${n} / 3">${'★'.repeat(n)}${'☆'.repeat(3 - n)}</div>`}
     <p>${sim.over.reason}（${sim.over.t.toFixed(1)}秒）</p>
+    ${sv ? `<p>生き残った <b>${sv.length}</b> 部隊が ★+1。${cleared ? `最後まで残った ★ は合計 <b>${sv.reduce((t, u) => t + u.vet, 0)}</b>。` : '次の戦へ連れて行けます。'}</p>` : ''}
+    ${sv && !cleared ? `<p class="key">軍略を1つ選んで「次へ」。次の戦は「${S.battles[save.run.i + 1].name}」：</p><div class="plans">${s.plans.map(k => `<button type="button" data-plan="${k}"><b>${PLANS[k].name}</b>${PLANS[k].text}</button>`).join('')}</div>
+    <div class="row"><button class="btn sub" id="retryBtn" type="button">この戦をやり直す</button><button class="btn" id="goBtn" type="button" disabled>次へ</button></div>` : ''}
+    ${review(sim, win, r)}
     <div class="tbl">
       <span>自軍の被害<small>${r.player.lost} / ${r.player.n} 部隊を喪失・敗走 ${sim.routs[0]} 回</small></span><b>${r.player.pts} pt</b>
       <span>敵軍の被害<small>${r.enemy.lost} / ${r.enemy.n} 部隊を撃破・敗走 ${sim.routs[1]} 回</small></span><b>${r.enemy.pts} pt</b>
@@ -1195,14 +1406,22 @@ function showResult() {
     <p>ランチェスター法則の予想は「${L.rate < 0.02 ? '共倒れ' : (L.winner ? '敵軍' : '自軍') + 'が ' + Math.round(L.rate * 100) + '% 残して勝利'}」。実際の残存は 自軍 ${Math.round(r.player.remain * 100)}%、敵軍 ${Math.round(r.enemy.remain * 100)}%。</p>
     ${win && lastStage ? '<p>全5陣を突破しました。</p>' : ''}
     <div class="row">
-      ${win && lastStage ? '<button class="btn" id="finBtn" type="button">Next</button>' : '<button class="btn sub" id="retryBtn" type="button">布陣をやり直す</button>'}
-      ${win && !lastStage ? '<button class="btn" id="nextBtn" type="button">次の陣へ</button>' : ''}
+      ${sc ? (win ? (cleared ? '<button class="btn sub" id="retryBtn" type="button">この戦をやり直す</button><button class="btn" id="finBtn" type="button">NEXT</button>' : '')   /* 勝って次がある：やり直す／次へ は軍略のすぐ下に出す */
+                  : '<button class="btn" id="retryBtn" type="button">この戦をやり直す</button><button class="btn sub" id="againBtn" type="button">最初から</button>')
+           : `${win && lastStage ? '<button class="btn" id="finBtn" type="button">Next</button>' : '<button class="btn sub" id="retryBtn" type="button">布陣をやり直す</button>'}
+      ${win && !lastStage ? '<button class="btn" id="nextBtn" type="button">次の陣へ</button>' : ''}`}
     </div>`;
-  finale = win && lastStage;
+  finale = (win && lastStage) || cleared;
   setPhase('result'); renderStage(); setPhase('result'); drawChart();
   if ($('retryBtn')) $('retryBtn').onclick = toDeploy;
   if ($('nextBtn')) $('nextBtn').onclick = () => loadStage(st.stage + 1);
   if ($('finBtn')) $('finBtn').onclick = showThanks;   // 最終面クリア：Next でお礼の表示へ
+  if ($('againBtn')) $('againBtn').onclick = () => loadScen(st.scen, true);
+    /* 軍略を選ぶ（押すと選択だけ。「次へ」で生き残り（★+1）に軍略を足して次の戦へ） */
+  let plan = null;
+  document.querySelectorAll('[data-plan]').forEach(b => (b.onclick = () => { plan = b.dataset.plan; document.querySelectorAll('[data-plan]').forEach(x => x.setAttribute('aria-pressed', x === b)); $('goBtn').disabled = false; }));
+  if ($('goBtn')) $('goBtn').onclick = () => { if (!plan) return; const i = save.run.i + 1, army = applyPlan(sv, plan), hist = (save.run.hist || []).slice(); hist[i] = army;   /* 次の戦の始まり＝この戦を最後にクリアした軍（先の戦の記録は消さない） */ save.run = { s: st.scen, i, army, hist }; persist(); loadScen(st.scen); };
+  if (cleared) { save.scenClear = Object.assign({}, save.scenClear, { [S.id]: true }); persist(); renderStage(); }   // 踏破：ファンファーレ「勝鬨」は NEXT の先、おめでとうの表示とともに
   tutResult(win);   // クイックガイドの締め：右に完了の吹き出し
 }
 function drawChart() {
@@ -1368,8 +1587,13 @@ function unitAt(px, py) {
   return b;
 }
 /* 動かさずに離した＝クリック。部隊の上なら兵種を表示し、何もない所なら表示を消す（戦闘中は一時停止の切り替え） */
+let hqTap = 0;
 function clickAt(px, py) {
   const u = unitAt(px, py);
+  /* 布陣中に自軍の本陣を素早く2回押す（ダブルクリック・ダブルタップ）と、本陣の座標を数値で指定する */
+  if (u && phase === 'deploy' && u.type === 'hq' && u.side === 0) {
+    const now = performance.now(); if (now - hqTap < 350) { hqTap = 0; sel = null; openHqPos(); return; } hqTap = now;
+  } else hqTap = 0;
   if (u) { sel = sel === u ? null : u; tutUnit(u); return; }
   if (sel) { sel = null; return; }
   if (phase === 'battle' && !sim.over && !tutLock) paused = !paused;
@@ -1410,9 +1634,9 @@ for (const ty of ['pointerup', 'pointercancel']) cv.addEventListener(ty, e => {
 });
 cv.addEventListener('wheel', e => { e.preventDefault(); const p = local(e); zoomAt(p.px, p.py, cam.z * Math.exp(-e.deltaY * 0.0015)); setAuto(false); }, { passive: false });
 addEventListener('keydown', e => {   // Gキー：布陣中なら開始
-  if ((e.key === 'g' || e.key === 'G') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !$('help').open && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && phase === 'deploy') { e.preventDefault(); start(); }
+  if ((e.key === 'g' || e.key === 'G') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !document.querySelector('dialog[open]') && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && phase === 'deploy') { e.preventDefault(); start(); }
 });
-addEventListener('keydown', e => { if ((e.key === 'f' || e.key === 'F') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !$('help').open && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) { e.preventDefault(); setGuard(!st.guard, true); } });
+addEventListener('keydown', e => { if ((e.key === 'f' || e.key === 'F') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !document.querySelector('dialog[open]') && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) { e.preventDefault(); setGuard(!st.guard, true); } });
 /* 枠全体が1つのボタン。PCではマップの右、狭い画面ではマップの下の帯 */
 const wideUI = () => matchMedia('(min-width:821px)').matches;
 $('guardLbl').addEventListener('click', e => {
@@ -1421,7 +1645,7 @@ $('guardLbl').addEventListener('click', e => {
 $('soundBtn').onclick = () => { save.sound = !save.sound; persist(); $('soundBtn').setAttribute('aria-checked', save.sound); if (save.sound) se('shot'); };
 $('zoomBtn').onclick = () => setAuto(!save.zoom, true);
 $('picker').addEventListener('click', e => { const b = e.target.closest('.fbtn'); if (!b || phase === 'battle') return; st.form = b.dataset.k; renderForm(); if (phase === 'result') toDeploy(); else rebuild(); tutEvent('pick', b.getBoundingClientRect()); });
-$('stages').addEventListener('click', e => { const b = e.target.closest('.chip'); if (b && !b.disabled) loadStage(+b.dataset.i); });
+$('stages').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b || b.disabled) return; if (b.dataset.s != null) openScen(+b.dataset.s); else loadStage(+b.dataset.i); });
 $('mirrorBtn').onclick = () => { st.mirror = !st.mirror; rebuild(); };
 $('startBtn').onclick = start; $('backBtn').onclick = toDeploy;
 function setSpeed(n) { speed = n; document.querySelectorAll('.speed button[data-sp]').forEach(x => x.setAttribute('aria-pressed', +x.dataset.sp === n)); }
